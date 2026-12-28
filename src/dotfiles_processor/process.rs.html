@@ -88,7 +88,7 @@
 <a href=#88 id=88 data-nosnippet>88</a>      <span class="kw">let </span><span class="kw-2">mut </span>ctx = Context::try_from(file.as_str())<span class="question-mark">?</span>;
 <a href=#89 id=89 data-nosnippet>89</a>      ctx.parse_file()<span class="question-mark">?</span>;
 <a href=#90 id=90 data-nosnippet>90</a>      <span class="kw">if </span>!dry_run {
-<a href=#91 id=91 data-nosnippet>91</a>        Context::run_actions(ctx)<span class="question-mark">?</span>;
+<a href=#91 id=91 data-nosnippet>91</a>        ctx.run()<span class="question-mark">?</span>;
 <a href=#92 id=92 data-nosnippet>92</a>      }
 <a href=#93 id=93 data-nosnippet>93</a>      <span class="prelude-val">Ok</span>(())
 <a href=#94 id=94 data-nosnippet>94</a>    }
