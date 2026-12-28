@@ -22,14 +22,14 @@
 use std::path::{Path, PathBuf};
 
 #[cfg(target_os = "linux")]
-use dotfiles_actions::apt::action::AptAction;
+use dotfiles_actions::apt::AptAction;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-use dotfiles_actions::brew::action::BrewAction;
-use dotfiles_actions::create::action::NativeCreateAction;
-use dotfiles_actions::exec::action::ExecAction;
+use dotfiles_actions::brew::BrewAction;
+use dotfiles_actions::create::NativeCreateAction;
+use dotfiles_actions::exec::ExecAction;
 use dotfiles_actions::filesystem::OsFileSystem;
 #[cfg(unix)]
-use dotfiles_actions::link::action::NativeLinkAction;
+use dotfiles_actions::link::NativeLinkAction;
 
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::path::relative_path;
@@ -133,13 +133,13 @@ impl Step {
   ) -> Result<Settings, DotfilesError> {
     let default_settings = match action_type {
       #[cfg(target_os = "linux")]
-      "apt" => dotfiles_actions::apt::action::default_settings(),
+      "apt" => dotfiles_actions::apt::default_settings(),
       #[cfg(any(target_os = "linux", target_os = "macos"))]
-      "brew" => dotfiles_actions::brew::action::default_settings(),
-      "create" => dotfiles_actions::create::action::default_settings(),
-      "exec" => dotfiles_actions::exec::action::default_settings(),
+      "brew" => dotfiles_actions::brew::default_settings(),
+      "create" => dotfiles_actions::create::default_settings(),
+      "exec" => dotfiles_actions::exec::default_settings(),
       #[cfg(unix)]
-      "link" => dotfiles_actions::link::action::default_settings(),
+      "link" => dotfiles_actions::link::default_settings(),
       "subconfig" => Settings::new(),
       _ => return Err(unknown_action_type_error(action_type)),
     };
@@ -166,17 +166,15 @@ impl Step {
 
     match action_type {
       #[cfg(target_os = "linux")]
-      "apt" => {
-        dotfiles_actions::apt::action::parse_action_list(context_settings, steps_yaml, current_dir)
-          .map(|list| list.into_iter().map(Step::Apt).collect())
-      }
+      "apt" => dotfiles_actions::apt::parse_action_list(context_settings, steps_yaml, current_dir)
+        .map(|list| list.into_iter().map(Step::Apt).collect()),
       #[cfg(any(target_os = "linux", target_os = "macos"))]
       "brew" => {
-        dotfiles_actions::brew::action::parse_action_list(context_settings, steps_yaml, current_dir)
+        dotfiles_actions::brew::parse_action_list(context_settings, steps_yaml, current_dir)
           .map(|list| list.into_iter().map(Step::Brew).collect())
       }
       "create" => map_yaml_array(steps_yaml, |yaml_item| {
-        dotfiles_actions::create::action::parse_action::<OsFileSystem>(
+        dotfiles_actions::create::parse_action::<OsFileSystem>(
           OsFileSystem::default(),
           context_settings,
           yaml_item,
@@ -185,12 +183,12 @@ impl Step {
         .map(Step::Create)
       }),
       "exec" => map_yaml_array(steps_yaml, |yaml_item| {
-        dotfiles_actions::exec::action::parse_action(context_settings, yaml_item, current_dir)
+        dotfiles_actions::exec::parse_action(context_settings, yaml_item, current_dir)
           .map(Step::Exec)
       }),
       #[cfg(unix)]
       "link" => map_yaml_array(steps_yaml, |yaml_item| {
-        dotfiles_actions::link::action::parse_action::<OsFileSystem>(
+        dotfiles_actions::link::parse_action::<OsFileSystem>(
           OsFileSystem::default(),
           context_settings,
           yaml_item,

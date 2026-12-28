@@ -28,9 +28,9 @@ use dotfiles_core::path::{convert_path_to_absolute, relative_path};
 use dotfiles_core::shell::shell_escape;
 use dotfiles_core::Action;
 
-use dotfiles_actions::ohmyzsh_install::action::OhMyZshInstallAction;
+use dotfiles_actions::ohmyzsh_install::OhMyZshInstallAction;
 
-use dotfiles_actions::homebrew_install::action::HomebrewInstallAction;
+use dotfiles_actions::homebrew_install::HomebrewInstallAction;
 use log::info;
 
 use crate::{

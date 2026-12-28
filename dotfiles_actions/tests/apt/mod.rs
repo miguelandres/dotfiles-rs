@@ -18,5 +18,40 @@
 // LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 #![cfg(test)]
-mod action;
+use std::path::PathBuf;
+
+use crate::utils::read_test_yaml;
+
+use dotfiles_core::{error::DotfilesError, settings::Settings, Action};
+
+#[test]
+fn apt_action_parsed() -> Result<(), DotfilesError> {
+  let default_settings = Settings::new();
+  let yaml = read_test_yaml("directive/apt/plain_functional.yaml")
+    .unwrap()
+    .pop()
+    .unwrap();
+  let mut actions = dotfiles_actions::apt::parse_action_list(
+    &default_settings,
+    &yaml,
+    &PathBuf::from("/home/user"),
+  )?;
+  let action = actions.pop().unwrap();
+  assert_eq!(action.packages().to_owned(), Vec::from(["fzf", "zsh",]));
+  Ok(())
+}
+
+#[test]
+fn apt_action_generates_script() -> Result<(), DotfilesError> {
+  let action = dotfiles_actions::apt::AptAction::new(false, vec!["fzf".into(), "zsh".into()]);
+  assert_eq!(
+    action.generate_script()?,
+    vec!["sudo apt install -y fzf zsh"]
+  );
+
+  let empty = dotfiles_actions::apt::AptAction::new(true, vec![]);
+  assert!(empty.generate_script_with_conditions()?.is_empty());
+  Ok(())
+}
