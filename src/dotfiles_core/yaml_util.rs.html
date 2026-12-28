@@ -22,7 +22,7 @@
 <a href=#22 id=22 data-nosnippet>22</a></span><span class="doccomment">//! Module that defines helper functions to process YAML configuration sources.
 <a href=#23 id=23 data-nosnippet>23</a></span><span class="kw">extern crate </span>strict_yaml_rust;
 <a href=#24 id=24 data-nosnippet>24</a>
-<a href=#25 id=25 data-nosnippet>25</a><span class="kw">use </span>std::{path::Path, str::FromStr, vec};
+<a href=#25 id=25 data-nosnippet>25</a><span class="kw">use </span>std::{collections::hash_map::Entry, path::Path, str::FromStr, vec};
 <a href=#26 id=26 data-nosnippet>26</a>
 <a href=#27 id=27 data-nosnippet>27</a><span class="kw">use crate</span>::{
 <a href=#28 id=28 data-nosnippet>28</a>  error::{fold_until_first_err, DotfilesError, ErrorType},
@@ -539,23 +539,20 @@
 <a href=#539 id=539 data-nosnippet>539</a>        ))
 <a href=#540 id=540 data-nosnippet>540</a>      }
 <a href=#541 id=541 data-nosnippet>541</a>    },
-<a href=#542 id=542 data-nosnippet>542</a>    |<span class="kw-2">mut </span>settings, (setting_name, val)| {
-<a href=#543 id=543 data-nosnippet>543</a>      <span class="kw">use </span>std::collections::hash_map::Entry;
-<a href=#544 id=544 data-nosnippet>544</a>      <span class="kw">match </span>settings.entry(setting_name) {
-<a href=#545 id=545 data-nosnippet>545</a>        Entry::Occupied(entry) =&gt; <span class="prelude-val">Err</span>(DotfilesError::from(
-<a href=#546 id=546 data-nosnippet>546</a>          <span class="macro">format!</span>(
-<a href=#547 id=547 data-nosnippet>547</a>            <span class="string">"Action type {} configuration contains duplicated setting {}"</span>,
-<a href=#548 id=548 data-nosnippet>548</a>            name,
-<a href=#549 id=549 data-nosnippet>549</a>            entry.key()
-<a href=#550 id=550 data-nosnippet>550</a>          ),
-<a href=#551 id=551 data-nosnippet>551</a>          ErrorType::InconsistentConfigurationError,
-<a href=#552 id=552 data-nosnippet>552</a>        )),
-<a href=#553 id=553 data-nosnippet>553</a>        Entry::Vacant(entry) =&gt; {
-<a href=#554 id=554 data-nosnippet>554</a>          entry.insert(val);
-<a href=#555 id=555 data-nosnippet>555</a>          <span class="prelude-val">Ok</span>(settings)
-<a href=#556 id=556 data-nosnippet>556</a>        }
-<a href=#557 id=557 data-nosnippet>557</a>      }
-<a href=#558 id=558 data-nosnippet>558</a>    },
-<a href=#559 id=559 data-nosnippet>559</a>  )
-<a href=#560 id=560 data-nosnippet>560</a>}
+<a href=#542 id=542 data-nosnippet>542</a>    |<span class="kw-2">mut </span>settings, (setting_name, val)| <span class="kw">match </span>settings.entry(setting_name) {
+<a href=#543 id=543 data-nosnippet>543</a>      Entry::Occupied(entry) =&gt; <span class="prelude-val">Err</span>(DotfilesError::from(
+<a href=#544 id=544 data-nosnippet>544</a>        <span class="macro">format!</span>(
+<a href=#545 id=545 data-nosnippet>545</a>          <span class="string">"Action type {} configuration contains duplicated setting {}"</span>,
+<a href=#546 id=546 data-nosnippet>546</a>          name,
+<a href=#547 id=547 data-nosnippet>547</a>          entry.key()
+<a href=#548 id=548 data-nosnippet>548</a>        ),
+<a href=#549 id=549 data-nosnippet>549</a>        ErrorType::InconsistentConfigurationError,
+<a href=#550 id=550 data-nosnippet>550</a>      )),
+<a href=#551 id=551 data-nosnippet>551</a>      Entry::Vacant(entry) =&gt; {
+<a href=#552 id=552 data-nosnippet>552</a>        entry.insert(val);
+<a href=#553 id=553 data-nosnippet>553</a>        <span class="prelude-val">Ok</span>(settings)
+<a href=#554 id=554 data-nosnippet>554</a>      }
+<a href=#555 id=555 data-nosnippet>555</a>    },
+<a href=#556 id=556 data-nosnippet>556</a>  )
+<a href=#557 id=557 data-nosnippet>557</a>}
 </code></pre></div></section></main></body></html>
