@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["SKIP_IN_CI_SETTING"],"fn":["is_running_in_ci"],"trait":["Action"]};
+window.SIDEBAR_ITEMS = {"constant":["CI_ENV_VARS","SKIP_IN_CI_SETTING"],"fn":["is_running_in_ci"],"trait":["Action"]};

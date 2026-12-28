@@ -1,2 +1,2 @@
-window.ALL_CRATES = ["dotfiles","dotfiles_actions","dotfiles_core","dotfiles_processor"];
-//{"start":21,"fragment_lengths":[10,19,16,21]}
+window.ALL_CRATES = [{"c":"dotfiles"},{"c":"dotfiles_actions"},{"c":"dotfiles_core"},{"c":"dotfiles_processor"}];
+//{"start":21,"fragment_lengths":[16,25,22,27]}

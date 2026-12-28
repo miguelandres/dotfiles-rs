@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["ci_check_shell_function","resolve_symlink_target_shell_function","shell_escape","shell_escape_parent_path","shell_escape_path"]};
