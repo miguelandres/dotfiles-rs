@@ -27,6 +27,7 @@ use dotfiles_core::action::SKIP_IN_CI_SETTING;
 use dotfiles_core::error::execution_error;
 use dotfiles_core::error::DotfilesError;
 use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
+use dotfiles_core::shell::shell_escape;
 use dotfiles_core::{yaml_util, Action};
 use strict_yaml_rust::StrictYaml;
 use subprocess::Exec;
@@ -132,6 +133,21 @@ impl Action for ExecAction {
 
   fn skip_in_ci(&self) -> bool {
     self.skip_in_ci
+  }
+
+  fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
+    let mut commands = Vec::new();
+    if let Some(description) = self.description.as_ref() {
+      commands.push(format!("printf '%s\\n' {}", shell_escape(description)));
+    }
+    if self.echo {
+      commands.push(format!(
+        "printf 'Running command: %s\\n' {}",
+        shell_escape(&self.command)
+      ));
+    }
+    commands.push(format!("({})", self.command));
+    Ok(commands)
   }
 }
 

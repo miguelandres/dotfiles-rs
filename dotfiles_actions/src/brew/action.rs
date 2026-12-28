@@ -87,6 +87,10 @@ impl From<Vec<MacAppStoreItem>> for MacAppStoreCommand {
 
 #[cfg(target_os = "macos")]
 impl InstallCommand<MacAppStoreItem> for MacAppStoreCommand {
+  fn command_name(&self) -> &str {
+    "mas"
+  }
+
   fn base_command(&self) -> Exec {
     Exec::cmd("mas")
   }
@@ -140,6 +144,10 @@ struct BrewCommand {
 }
 
 impl InstallCommand<String> for BrewCommand {
+  fn command_name(&self) -> &str {
+    "brew"
+  }
+
   fn base_command(&self) -> Exec {
     Exec::cmd("brew")
   }
@@ -322,6 +330,36 @@ impl Action for BrewAction {
 
   fn skip_in_ci(&self) -> bool {
     self.skip_in_ci
+  }
+
+  fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
+    let mut commands = Vec::new();
+    for tap in &self.taps {
+      if self.auto_trust_taps {
+        commands.push(BrewCommand::trust(tap).to_shell_command());
+      }
+      commands.push(BrewCommand::tap(tap).to_shell_command());
+    }
+    if !self.formulae.is_empty() {
+      commands.push(BrewCommand::install_formulae(&self.formulae).to_shell_command());
+    }
+    if !self.casks.is_empty() {
+      commands.push(
+        BrewCommand::install_casks(&self.casks, self.force_casks(), self.adopt_casks())
+          .to_shell_command(),
+      );
+    }
+    #[cfg(target_os = "macos")]
+    if !self.mas_apps.is_empty() {
+      let app_names: Vec<String> = self
+        .mas_apps
+        .iter()
+        .map(|item| format!("{} ({})", item.name(), item.id()))
+        .collect();
+      commands.push(format!("# Mac App Store: {}", app_names.join(", ")));
+      commands.push(MacAppStoreCommand::from(self.mas_apps.clone()).to_shell_command());
+    }
+    Ok(commands)
   }
 }
 

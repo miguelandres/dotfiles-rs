@@ -448,3 +448,85 @@ fn link_action_parsed_from_plain_link() -> Result<(), DotfilesError> {
   assert!(fs.is_file("/home/user/a_link"));
   Ok(())
 }
+
+#[test]
+fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
+  let fs = FakeFileSystem::new();
+
+  // Plain link (no force, no relink, check missing target)
+  let plain = FakeLinkAction::new(
+    fs.clone(),
+    String::from("~/a_link"),
+    String::from("the_file"),
+    &Settings::new(),
+    &default_settings(),
+    PathBuf::from("/home/user"),
+  )?;
+  assert_eq!(
+    plain.generate_script()?,
+    vec![
+      "[ -e /home/user/the_file ] || { printf 'Target %s does not exist\\n' /home/user/the_file >&2; exit 1; }",
+      "if [ -e \"$HOME\"/a_link ] || [ -L \"$HOME\"/a_link ]; then printf '%s already exists\\n' \"$HOME\"/a_link >&2; exit 1; fi",
+      "ln -s /home/user/the_file \"$HOME\"/a_link",
+    ]
+  );
+
+  // Force + create_parent_dirs + ignore_missing_target + resolve_symlink_target
+  let full_settings = initialize_settings_object(&[
+    (FORCE_SETTING.to_owned(), Setting::Boolean(true)),
+    (
+      CREATE_PARENT_DIRS_SETTING.to_owned(),
+      Setting::Boolean(true),
+    ),
+    (
+      IGNORE_MISSING_TARGET_SETTING.to_owned(),
+      Setting::Boolean(true),
+    ),
+    (
+      RESOLVE_SYMLINK_TARGET_SETTING.to_owned(),
+      Setting::Boolean(true),
+    ),
+  ]);
+  let full = FakeLinkAction::new(
+    fs.clone(),
+    String::from("~/sub/a_link"),
+    String::from("/tmp/sym"),
+    &full_settings,
+    &default_settings(),
+    PathBuf::from("/home/user"),
+  )?;
+  assert_eq!(
+    full.generate_script()?,
+    vec![
+      "_target=\"$(resolve_symlink_target /tmp/sym)\"",
+      "mkdir -p \"$HOME\"/sub",
+      "rm -rf \"$HOME\"/sub/a_link",
+      "ln -s \"$_target\" \"$HOME\"/sub/a_link",
+    ]
+  );
+
+  // Relink only
+  let relink_settings = initialize_settings_object(&[
+    (RELINK_SETTING.to_owned(), Setting::Boolean(true)),
+    (
+      IGNORE_MISSING_TARGET_SETTING.to_owned(),
+      Setting::Boolean(true),
+    ),
+  ]);
+  let relink = FakeLinkAction::new(
+    fs,
+    String::from("/tmp/link"),
+    String::from("/tmp/target"),
+    &relink_settings,
+    &default_settings(),
+    PathBuf::from("/home/user"),
+  )?;
+  assert_eq!(
+    relink.generate_script()?,
+    vec![
+      "if [ -L /tmp/link ]; then rm -f /tmp/link; elif [ -e /tmp/link ]; then printf '%s already exists\\n' /tmp/link >&2; exit 1; fi",
+      "ln -s /tmp/target /tmp/link",
+    ]
+  );
+  Ok(())
+}

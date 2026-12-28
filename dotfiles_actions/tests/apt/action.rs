@@ -42,3 +42,19 @@ fn apt_action_parsed() -> Result<(), DotfilesError> {
   assert_eq!(action.packages().to_owned(), Vec::from(["fzf", "zsh",]));
   Ok(())
 }
+
+#[test]
+fn apt_action_generates_script() -> Result<(), DotfilesError> {
+  use dotfiles_core::Action;
+
+  let action =
+    dotfiles_actions::apt::action::AptAction::new(false, vec!["fzf".into(), "zsh".into()]);
+  assert_eq!(
+    action.generate_script()?,
+    vec!["sudo apt install -y fzf zsh"]
+  );
+
+  let empty = dotfiles_actions::apt::action::AptAction::new(true, vec![]);
+  assert!(empty.generate_script_with_conditions()?.is_empty());
+  Ok(())
+}

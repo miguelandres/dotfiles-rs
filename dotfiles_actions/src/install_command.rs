@@ -21,7 +21,7 @@
 
 //! Module that contains common code for all commands that install a package
 
-use dotfiles_core::{error::DotfilesError, exec_wrapper::execute_commands};
+use dotfiles_core::{error::DotfilesError, exec_wrapper::execute_commands, shell::shell_escape};
 use log::info;
 use std::fmt::Display;
 use subprocess::Exec;
@@ -29,8 +29,12 @@ use subprocess::Exec;
 /// Trait that represents a command that installs an item using an action (brew install, brew
 /// install cask, apt install...)
 pub trait InstallCommand<F: Display> {
+  /// The program name for the base command (e.g. `"brew"`, `"sudo"`, `"mas"`).
+  fn command_name(&self) -> &str;
   /// The base command to run
-  fn base_command(&self) -> Exec;
+  fn base_command(&self) -> Exec {
+    Exec::cmd(self.command_name())
+  }
   /// The arguments to pass to the command
   fn args(&self) -> &Vec<String>;
   /// The description of the action to run, i.e. "Installing cask"
@@ -44,6 +48,16 @@ pub trait InstallCommand<F: Display> {
   /// a list of items to display
   fn formatted_item_list(&self) -> Vec<String> {
     self.items().iter().map(|it| format!("{}", it)).collect()
+  }
+
+  /// Formats this command as a POSIX shell command string.
+  fn to_shell_command(&self) -> String {
+    let mut parts = Vec::with_capacity(1 + self.args().len());
+    parts.push(shell_escape(self.command_name()));
+    for arg in self.args() {
+      parts.push(shell_escape(arg));
+    }
+    parts.join(" ")
   }
 
   /// Runs the command to execut

@@ -132,3 +132,25 @@ fn parse_list_of_execs() -> Result<(), DotfilesError> {
   );
   Ok(())
 }
+
+#[test]
+fn exec_action_generates_script() -> Result<(), DotfilesError> {
+  let action = ExecAction::new(
+    true,
+    "echo hi".into(),
+    Some("Say hello".into()),
+    true,
+    &PathBuf::from("/home/user"),
+  )?;
+  assert_eq!(
+    action.generate_script_with_conditions()?,
+    vec![
+      "if ! is_running_in_ci; then",
+      "  printf '%s\\n' 'Say hello'",
+      "  printf 'Running command: %s\\n' 'cd \"/home/user\" && echo hi'",
+      "  (cd \"/home/user\" && echo hi)",
+      "fi",
+    ]
+  );
+  Ok(())
+}

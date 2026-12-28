@@ -174,3 +174,68 @@ fn mac_app_store_command_construction() {
   );
   assert_eq!(command.action_name(), "mas");
 }
+
+#[test]
+fn brew_action_generates_script() -> Result<(), DotfilesError> {
+  use dotfiles_core::Action;
+
+  let default_settings = Settings::new();
+  let yaml = read_test_yaml("directive/brew/auto_trust_taps.yaml")
+    .unwrap()
+    .pop()
+    .unwrap();
+  let mut actions = dotfiles_actions::brew::action::parse_action_list(
+    &default_settings,
+    &yaml,
+    &PathBuf::from("/home/user"),
+  )?;
+  let action = actions.pop().unwrap();
+  assert_eq!(
+    action.generate_script()?,
+    vec![
+      "brew trust homebrew/cask",
+      "brew tap homebrew/cask",
+      "brew trust homebrew/cask-fonts",
+      "brew tap homebrew/cask-fonts",
+      "brew trust miguelandres/homebrew-tap",
+      "brew tap miguelandres/homebrew-tap",
+      "brew trust spotify/public",
+      "brew tap spotify/public",
+      "brew install fzf zsh",
+      "brew install --cask firefox",
+    ]
+  );
+  Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), DotfilesError> {
+  use dotfiles_core::Action;
+
+  let default_settings = Settings::new();
+  let yaml = read_test_yaml("directive/brew/with_mas.yaml")
+    .unwrap()
+    .pop()
+    .unwrap();
+  let mut actions = dotfiles_actions::brew::action::parse_action_list(
+    &default_settings,
+    &yaml,
+    &PathBuf::from("/home/user"),
+  )?;
+  let action = actions.pop().unwrap();
+  assert_eq!(
+    action.generate_script()?,
+    vec![
+      "brew tap homebrew/cask",
+      "brew tap homebrew/cask-fonts",
+      "brew tap miguelandres/homebrew-tap",
+      "brew tap spotify/public",
+      "brew install fzf zsh",
+      "brew install --cask --force firefox",
+      "# Mac App Store: Excel (123), Microsoft Word (155)",
+      "mas install 123 155",
+    ]
+  );
+  Ok(())
+}

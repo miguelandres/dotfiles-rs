@@ -88,4 +88,13 @@ pub enum Command {
     #[arg(short = 'n', long = "dry-run", default_value_t = false)]
     dry_run: bool,
   },
+  /// Generates a POSIX shell script with all commands required to apply the configuration.
+  #[command(arg_required_else_help = true)]
+  GenerateScript {
+    /// Configuration file that describes what to do.
+    file: String,
+    /// Optional output file path. Prints to stdout if omitted.
+    #[arg(short = 'o', long = "output")]
+    output: Option<String>,
+  },
 }

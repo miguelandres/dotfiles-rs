@@ -29,6 +29,7 @@ use dotfiles_core::error::DotfilesError;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::path::process_home_dir_in_path;
 use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
+use dotfiles_core::shell::shell_escape_path;
 use dotfiles_core::yaml_util;
 use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
 use filesystem::FakeFileSystem;
@@ -159,6 +160,15 @@ impl<F: FileSystem> Action for CreateAction<F> {
 
   fn skip_in_ci(&self) -> bool {
     self.skip_in_ci
+  }
+
+  fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
+    let path = shell_escape_path(&self.directory, &self.current_dir)?;
+    if self.create_parent_dirs {
+      Ok(vec![format!("mkdir -p {path}")])
+    } else {
+      Ok(vec![format!("[ -d {path} ] || mkdir {path}")])
+    }
   }
 }
 

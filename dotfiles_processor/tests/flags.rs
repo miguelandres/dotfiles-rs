@@ -18,10 +18,51 @@
 // LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-use dotfiles_processor::flags::FlagData;
+use clap::Parser;
+use dotfiles_processor::flags::{Command, FlagData};
 
 #[test]
 fn verify_cli() {
   use clap::CommandFactory;
   FlagData::command().debug_assert()
+}
+
+#[test]
+fn parse_generate_script_flags() {
+  let stdout_cli = FlagData::try_parse_from(["dotfiles", "generate-script", "config.yaml"])
+    .expect("generate-script without output should parse");
+  match stdout_cli.command {
+    Command::GenerateScript { file, output } => {
+      assert_eq!(file, "config.yaml");
+      assert_eq!(output, None);
+    }
+    _ => panic!("expected GenerateScript command"),
+  }
+
+  let output_cli = FlagData::try_parse_from([
+    "dotfiles",
+    "generate-script",
+    "config.yaml",
+    "-o",
+    "install.sh",
+  ])
+  .expect("generate-script with -o should parse");
+  match output_cli.command {
+    Command::GenerateScript { file, output } => {
+      assert_eq!(file, "config.yaml");
+      assert_eq!(output.as_deref(), Some("install.sh"));
+    }
+    _ => panic!("expected GenerateScript command"),
+  }
+
+  let dry_run_cli =
+    FlagData::try_parse_from(["dotfiles", "apply-config", "--dry-run", "config.yaml"])
+      .expect("apply-config --dry-run should still parse");
+  match dry_run_cli.command {
+    Command::ApplyConfig { file, dry_run } => {
+      assert_eq!(file, "config.yaml");
+      assert!(dry_run);
+    }
+    _ => panic!("expected ApplyConfig command"),
+  }
 }

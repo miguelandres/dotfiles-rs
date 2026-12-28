@@ -85,4 +85,25 @@ impl Action for OhMyZshInstallAction {
   fn skip_in_ci(&self) -> bool {
     false
   }
+
+  fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
+    let mut lines = vec![
+      "if [ -z \"${ZSH+x}\" ]; then".to_owned(),
+      "  if ! command -v zsh >/dev/null 2>&1; then".to_owned(),
+    ];
+    #[cfg(target_os = "linux")]
+    lines.push("    sudo apt install -y zsh".to_owned());
+    #[cfg(target_os = "macos")]
+    lines.push("    brew install zsh".to_owned());
+    lines.push("  fi".to_owned());
+    if !self.skip_chsh {
+      lines.push("  chsh -s \"$(command -v zsh)\"".to_owned());
+    }
+    lines.push(
+      "  sh -c \"$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\""
+        .to_owned(),
+    );
+    lines.push("fi".to_owned());
+    Ok(vec![lines.join("\n")])
+  }
 }

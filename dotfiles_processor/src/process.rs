@@ -55,5 +55,26 @@ pub fn process(flag_data: &FlagData) -> Result<(), DotfilesError> {
       }
       Ok(())
     }
+    Command::GenerateScript { file, output } => {
+      let mut ctx = Context::try_from(file.as_str())?;
+      ctx.parse_file()?;
+      let script = ctx.generate_script()?;
+      match output {
+        Some(output_path) => {
+          std::fs::write(output_path, script).map_err(DotfilesError::from_io_error)?;
+          #[cfg(unix)]
+          {
+            use std::os::unix::fs::PermissionsExt;
+            let perms = std::fs::Permissions::from_mode(0o755);
+            std::fs::set_permissions(output_path, perms).map_err(DotfilesError::from_io_error)?;
+          }
+          info!("Generated script written to {}", output_path);
+        }
+        None => {
+          print!("{}", script);
+        }
+      }
+      Ok(())
+    }
   }
 }

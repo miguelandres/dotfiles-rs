@@ -103,4 +103,34 @@ impl Action for HomebrewInstallAction {
   fn skip_in_ci(&self) -> bool {
     false
   }
+
+  fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
+    let mut lines = vec![
+      "if ! command -v brew >/dev/null 2>&1; then".to_owned(),
+      "  /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"".to_owned(),
+    ];
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    {
+      lines.push(
+        "  echo 'eval \"$(/opt/homebrew/bin/brew shellenv)\"' >> \"$HOME/.zprofile\"".to_owned(),
+      );
+      lines.push(
+        "  echo 'eval \"$(/opt/homebrew/bin/brew shellenv)\"' >> \"$HOME/.bash_profile\""
+          .to_owned(),
+      );
+    }
+    #[cfg(target_os = "linux")]
+    {
+      lines.push(
+        "  echo 'eval \"$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)\"' >> \"$HOME/.zprofile\""
+          .to_owned(),
+      );
+      lines.push(
+        "  echo 'eval \"$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)\"' >> \"$HOME/.bash_profile\""
+          .to_owned(),
+      );
+    }
+    lines.push("fi".to_owned());
+    Ok(vec![lines.join("\n")])
+  }
 }

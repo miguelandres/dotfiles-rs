@@ -209,3 +209,36 @@ fn create_action_parsed_from_full_action() -> Result<(), DotfilesError> {
   assert!(action.create_parent_dirs());
   action.execute()
 }
+
+#[test]
+fn create_action_generates_script() -> Result<(), DotfilesError> {
+  let fs = FakeFileSystem::new();
+  let action = FakeCreateAction::new(
+    fs.clone(),
+    false,
+    String::from("sub/target"),
+    false,
+    PathBuf::from("/home/user"),
+  )?;
+  assert_eq!(
+    action.generate_script()?,
+    vec!["[ -d /home/user/sub/target ] || mkdir /home/user/sub/target"]
+  );
+
+  let parent_action = FakeCreateAction::new(
+    fs.clone(),
+    true,
+    String::from("~/my dir/target"),
+    true,
+    PathBuf::from("/home/user"),
+  )?;
+  assert_eq!(
+    parent_action.generate_script_with_conditions()?,
+    vec![
+      "if ! is_running_in_ci; then",
+      "  mkdir -p \"$HOME\"/'my dir/target'",
+      "fi"
+    ]
+  );
+  Ok(())
+}

@@ -25,6 +25,22 @@ use crate::error::DotfilesError;
 
 /// Skip this whole action in CI environments.
 pub const SKIP_IN_CI_SETTING: &str = "skip_in_ci";
+/// Environment variables checked to determine whether execution is inside a CI environment.
+pub const CI_ENV_VARS: &[&str] = &[
+  "TF_BUILD",
+  "BUILDKITE",
+  "BUILD_ID",
+  "CI",
+  "CIRCLECI",
+  "CIRRUS_CI",
+  "CODEBUILD_BUILD_ID",
+  "GITHUB_ACTIONS",
+  "GITLAB_CI",
+  "HEROKU_TEST_RUN_ID",
+  "TEAMCITY_VERSION",
+  "TRAVIS",
+];
+
 /// An action to be run by the dotfiles runtime.
 pub trait Action {
   /// Executes the action.
@@ -38,13 +54,33 @@ pub trait Action {
   /// See [is_running_in_ci()]
   fn skip_in_ci(&self) -> bool;
 
+  /// Generates the POSIX shell commands equivalent to executing this action.
+  fn generate_script(&self) -> Result<Vec<String>, DotfilesError>;
+
+  /// Generates the POSIX shell commands for this action, wrapping them in a runtime CI check when
+  /// [skip_in_ci](Self::skip_in_ci) is `true`.
+  fn generate_script_with_conditions(&self) -> Result<Vec<String>, DotfilesError> {
+    let commands = self.generate_script()?;
+    if commands.is_empty() || !self.skip_in_ci() {
+      return Ok(commands);
+    }
+    let mut wrapped = vec!["if ! is_running_in_ci; then".to_owned()];
+    for cmd in commands {
+      for line in cmd.lines() {
+        wrapped.push(format!("  {line}"));
+      }
+    }
+    wrapped.push("fi".to_owned());
+    Ok(wrapped)
+  }
+
   /// Checks that the conditions allow for executing this action, and if so executes it according to
-  /// [execute(&self)].
+  /// [execute](Self::execute).
   ///
   /// If conditions don't pass it simply skips and returns `Ok(())`
   ///
   /// At this moment the only condition that is supported is whether the action should be skipped in
-  /// CI, see [skip_in_ci(&self)].
+  /// CI, see [skip_in_ci](Self::skip_in_ci).
   fn check_conditions_and_execute(&self) -> Result<(), DotfilesError> {
     if self.skip_in_ci() && is_running_in_ci() {
       Ok(())
@@ -75,21 +111,7 @@ pub fn is_running_in_ci() -> bool {
   if std::env::var("DOTFILES_TESTING_ENV_VAR").is_ok() {
     return std::env::var("TESTING_ONLY_FAKE_CI").is_ok();
   }
-  let env_vars = vec![
-    "TF_BUILD",
-    "BUILDKITE",
-    "BUILD_ID",
-    "CI",
-    "CIRCLECI",
-    "CIRRUS_CI",
-    "CODEBUILD_BUILD_ID",
-    "GITHUB_ACTIONS",
-    "GITLAB_CI",
-    "HEROKU_TEST_RUN_ID",
-    "TEAMCITY_VERSION",
-    "TRAVIS",
-  ];
-  for var in env_vars.iter() {
+  for var in CI_ENV_VARS.iter() {
     if std::env::var(var).is_ok() {
       return true;
     }

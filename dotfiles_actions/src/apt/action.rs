@@ -39,6 +39,10 @@ struct AptCommand {
 }
 
 impl InstallCommand<String> for AptCommand {
+  fn command_name(&self) -> &str {
+    "sudo"
+  }
+
   fn base_command(&self) -> Exec {
     Exec::cmd("sudo")
   }
@@ -114,6 +118,14 @@ impl Action for AptAction {
 
   fn skip_in_ci(&self) -> bool {
     self.skip_in_ci
+  }
+
+  fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
+    if !self.packages.is_empty() {
+      Ok(vec![AptCommand::install(&self.packages).to_shell_command()])
+    } else {
+      Ok(vec![])
+    }
   }
 }
 

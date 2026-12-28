@@ -28,6 +28,7 @@ use dotfiles_core::error::ErrorType;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::path::process_home_dir_in_path;
 use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
+use dotfiles_core::shell::{shell_escape_parent_path, shell_escape_path};
 use dotfiles_core::yaml_util::{self, get_boolean_setting_from_context};
 use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
 use filesystem::FakeFileSystem;
@@ -249,6 +250,48 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
 
   fn skip_in_ci(&self) -> bool {
     self.skip_in_ci
+  }
+
+  fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
+    let path = shell_escape_path(self.path(), &self.current_dir)?;
+    let raw_target = shell_escape_path(self.target(), &self.current_dir)?;
+    let mut commands = Vec::new();
+
+    let target_ref = if self.resolve_symlink_target() {
+      commands.push(format!(
+        "_target=\"$(resolve_symlink_target {raw_target})\""
+      ));
+      "\"$_target\"".to_owned()
+    } else {
+      raw_target
+    };
+
+    if !self.ignore_missing_target() {
+      commands.push(format!(
+        "[ -e {target_ref} ] || {{ printf 'Target %s does not exist\\n' {target_ref} >&2; exit 1; }}"
+      ));
+    }
+
+    if self.create_parent_dirs() {
+      if let Some(parent) = shell_escape_parent_path(self.path(), &self.current_dir)? {
+        commands.push(format!("mkdir -p {parent}"));
+      }
+    }
+
+    if self.force() {
+      commands.push(format!("rm -rf {path}"));
+    } else if self.relink() {
+      commands.push(format!(
+        "if [ -L {path} ]; then rm -f {path}; elif [ -e {path} ]; then printf '%s already exists\\n' {path} >&2; exit 1; fi"
+      ));
+    } else {
+      commands.push(format!(
+        "if [ -e {path} ] || [ -L {path} ]; then printf '%s already exists\\n' {path} >&2; exit 1; fi"
+      ));
+    }
+
+    commands.push(format!("ln -s {target_ref} {path}"));
+    Ok(commands)
   }
 }
 

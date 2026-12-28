@@ -20,14 +20,21 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 use clap::Parser;
-use dotfiles_processor::{flags::FlagData, process};
+use dotfiles_processor::{
+  flags::{Command, FlagData},
+  process,
+};
 use simplelog::*;
 fn main() {
   let flag_data = FlagData::parse();
+  let terminal_mode = match &flag_data.command {
+    Command::GenerateScript { output: None, .. } => TerminalMode::Stderr,
+    _ => TerminalMode::Mixed,
+  };
   CombinedLogger::init(vec![TermLogger::new(
     flag_data.log_level_filter.into(),
     Config::default(),
-    TerminalMode::Mixed,
+    terminal_mode,
     ColorChoice::Auto,
   )])
   .unwrap();

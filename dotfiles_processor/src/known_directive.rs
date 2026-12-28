@@ -131,6 +131,62 @@ impl KnownAction {
       KnownAction::Subconfig(subcontext) => Context::run_actions(subcontext),
     }
   }
+
+  pub fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
+    match self {
+      #[cfg(target_os = "linux")]
+      KnownAction::Apt(action) => action.generate_script_with_conditions().map_err(|mut err| {
+        err.add_message_prefix("Generating script for apt action".into());
+        err
+      }),
+      #[cfg(any(target_os = "linux", target_os = "macos"))]
+      KnownAction::Brew(action) => action.generate_script_with_conditions().map_err(|mut err| {
+        err.add_message_prefix("Generating script for brew action".into());
+        err
+      }),
+      KnownAction::Create(action) => action.generate_script_with_conditions().map_err(|mut err| {
+        err.add_message_prefix("Generating script for create action".into());
+        err
+      }),
+      KnownAction::Exec(action) => action.generate_script_with_conditions().map_err(|mut err| {
+        err.add_message_prefix("Generating script for exec action".into());
+        err
+      }),
+      #[cfg(unix)]
+      KnownAction::Link(action) => action.generate_script_with_conditions().map_err(|mut err| {
+        err.add_message_prefix("Generating script for link action".into());
+        err
+      }),
+      KnownAction::Subconfig(subcontext) => {
+        let mut lines = vec![format!("# Subconfig: {}", subcontext.file().display())];
+        lines.extend(subcontext.collect_script_lines()?);
+        Ok(lines)
+      }
+    }
+  }
+
+  pub fn needs_ci_helper(&self) -> bool {
+    match self {
+      #[cfg(target_os = "linux")]
+      KnownAction::Apt(action) => Action::skip_in_ci(action),
+      #[cfg(any(target_os = "linux", target_os = "macos"))]
+      KnownAction::Brew(action) => Action::skip_in_ci(action),
+      KnownAction::Create(action) => Action::skip_in_ci(action),
+      KnownAction::Exec(action) => Action::skip_in_ci(action),
+      #[cfg(unix)]
+      KnownAction::Link(action) => Action::skip_in_ci(action),
+      KnownAction::Subconfig(subcontext) => subcontext.needs_ci_helper(),
+    }
+  }
+
+  pub fn needs_resolve_symlink_helper(&self) -> bool {
+    match self {
+      #[cfg(unix)]
+      KnownAction::Link(action) => action.resolve_symlink_target(),
+      KnownAction::Subconfig(subcontext) => subcontext.needs_resolve_symlink_helper(),
+      _ => false,
+    }
+  }
 }
 
 impl KnownDirective {

@@ -37,6 +37,7 @@ pub mod error;
 pub mod exec_wrapper;
 pub mod path;
 pub mod settings;
+pub mod shell;
 pub mod yaml_util;
 
 pub use action::Action;
