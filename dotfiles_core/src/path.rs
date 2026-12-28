@@ -24,9 +24,7 @@
 
 #[cfg(unix)]
 use home::home_dir;
-#[cfg(unix)]
-use std::path::Component;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::error::{DotfilesError, ErrorType};
 
@@ -72,4 +70,73 @@ pub fn process_home_dir_in_path(value: &Path) -> PathBuf {
     }
   }
   value.to_owned()
+}
+
+/// Lexically normalizes a path by removing `.` components and resolving `..` components where
+/// possible, without accessing the filesystem.
+pub fn normalize_path(path: &Path) -> PathBuf {
+  let mut components = Vec::new();
+  for component in path.components() {
+    match component {
+      Component::CurDir => {}
+      Component::ParentDir => match components.last() {
+        Some(Component::Normal(_)) => {
+          components.pop();
+        }
+        Some(Component::RootDir) | Some(Component::Prefix(_)) => {}
+        _ => components.push(component),
+      },
+      _ => components.push(component),
+    }
+  }
+  if components.is_empty() {
+    PathBuf::from(".")
+  } else {
+    components.iter().collect()
+  }
+}
+
+/// Computes a relative path from directory `from` to `to` using lexical normalization.
+///
+/// Returns `None` if one path is absolute and the other is relative, or if they have incompatible
+/// root prefixes.
+pub fn relative_path(from: &Path, to: &Path) -> Option<PathBuf> {
+  let from_norm = normalize_path(from);
+  let to_norm = normalize_path(to);
+
+  if from_norm.is_absolute() != to_norm.is_absolute() {
+    return None;
+  }
+
+  let from_comps: Vec<Component> = from_norm.components().collect();
+  let to_comps: Vec<Component> = to_norm.components().collect();
+
+  let mut common = 0;
+  while common < from_comps.len()
+    && common < to_comps.len()
+    && from_comps[common] == to_comps[common]
+  {
+    common += 1;
+  }
+
+  // On platforms with prefixes (e.g. drive letters), ensure prefixes matched.
+  if matches!(from_comps.first(), Some(Component::Prefix(_))) && common == 0 {
+    return None;
+  }
+
+  let mut result = PathBuf::new();
+  for comp in &from_comps[common..] {
+    if matches!(comp, Component::Normal(_)) {
+      result.push("..");
+    }
+  }
+  for comp in &to_comps[common..] {
+    result.push(comp.as_os_str());
+  }
+
+  if result.as_os_str().is_empty() {
+    Some(PathBuf::from("."))
+  } else {
+    Some(result)
+  }
 }

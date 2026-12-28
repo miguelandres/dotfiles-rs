@@ -52,6 +52,19 @@ pub enum LogLevelFilter {
   Trace,
 }
 
+impl LogLevelFilter {
+  pub fn as_cli_str(self) -> &'static str {
+    match self {
+      LogLevelFilter::Off => "off",
+      LogLevelFilter::Error => "error",
+      LogLevelFilter::Warn => "warn",
+      LogLevelFilter::Info => "info",
+      LogLevelFilter::Debug => "debug",
+      LogLevelFilter::Trace => "trace",
+    }
+  }
+}
+
 // Exception to this clippy since LogLevelFilter is in a crate I don't own.
 #[allow(clippy::from_over_into)]
 impl Into<LevelFilter> for LogLevelFilter {
@@ -88,7 +101,7 @@ pub enum Command {
     #[arg(short = 'n', long = "dry-run", default_value_t = false)]
     dry_run: bool,
   },
-  /// Generates a POSIX shell script with all commands required to apply the configuration.
+  /// Generates a zsh script with all commands required to apply the configuration.
   #[command(arg_required_else_help = true)]
   GenerateScript {
     /// Configuration file that describes what to do.

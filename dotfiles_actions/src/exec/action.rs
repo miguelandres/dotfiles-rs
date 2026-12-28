@@ -52,8 +52,10 @@ pub fn default_settings() -> Settings {
 pub struct ExecAction {
   /// Skips this action if it is running in a CI environment.
   skip_in_ci: bool,
-  /// Command to run
+  /// Command to run (prefixed with `cd "<current_dir>" && ` for direct execution)
   command: String,
+  /// Raw command as written in configuration, without the `cd` prefix
+  raw_command: String,
   /// Description
   description: Option<String>,
   /// Whether to print out the command for clarity.
@@ -69,13 +71,15 @@ impl ExecAction {
     echo: bool,
     current_dir: &Path,
   ) -> Result<Self, DotfilesError> {
+    let full_command = format!(
+      "cd \"{}\" && {}",
+      current_dir.as_os_str().to_str().unwrap(),
+      command
+    );
     let action = ExecAction {
       skip_in_ci,
-      command: format!(
-        "cd \"{}\" && {}",
-        current_dir.as_os_str().to_str().unwrap(),
-        command
-      ),
+      command: full_command,
+      raw_command: command,
       description,
       echo,
     };
@@ -143,10 +147,10 @@ impl Action for ExecAction {
     if self.echo {
       commands.push(format!(
         "printf 'Running command: %s\\n' {}",
-        shell_escape(&self.command)
+        shell_escape(&self.raw_command)
       ));
     }
-    commands.push(format!("({})", self.command));
+    commands.push(format!("zsh -c {}", shell_escape(&self.raw_command)));
     Ok(commands)
   }
 }

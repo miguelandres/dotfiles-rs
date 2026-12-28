@@ -465,9 +465,9 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
   assert_eq!(
     plain.generate_script()?,
     vec![
-      "[ -e /home/user/the_file ] || { printf 'Target %s does not exist\\n' /home/user/the_file >&2; exit 1; }",
+      "[ -e \"$PWD\"/the_file ] || { printf 'Target %s does not exist\\n' \"$PWD\"/the_file >&2; exit 1; }",
       "if [ -e \"$HOME\"/a_link ] || [ -L \"$HOME\"/a_link ]; then printf '%s already exists\\n' \"$HOME\"/a_link >&2; exit 1; fi",
-      "ln -s /home/user/the_file \"$HOME\"/a_link",
+      "ln -s \"$PWD\"/the_file \"$HOME\"/a_link",
     ]
   );
 

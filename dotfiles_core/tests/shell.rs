@@ -19,12 +19,13 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use dotfiles_core::error::DotfilesError;
+use dotfiles_core::path::{normalize_path, relative_path};
 use dotfiles_core::shell::{
-  ci_check_shell_function, resolve_symlink_target_shell_function, shell_escape,
-  shell_escape_parent_path, shell_escape_path,
+  ci_check_shell_function, resolve_symlink_target_shell_function, shell_cd_command, shell_escape,
+  shell_escape_relative_parent_path, shell_escape_relative_path,
+  shell_escape_runtime_absolute_path,
 };
 
 #[test]
@@ -41,73 +42,139 @@ fn shell_escape_handles_safe_and_special_strings() {
 }
 
 #[test]
-fn shell_escape_path_preserves_tilde_and_resolves_relative() -> Result<(), DotfilesError> {
-  let current_dir = Path::new("/repo/config");
-  assert_eq!(shell_escape_path("~", current_dir)?, "\"$HOME\"");
-  assert_eq!(shell_escape_path("~/", current_dir)?, "\"$HOME\"");
+fn shell_escape_relative_path_preserves_tilde_and_relative() {
+  assert_eq!(shell_escape_relative_path("~"), "\"$HOME\"");
+  assert_eq!(shell_escape_relative_path("~/"), "\"$HOME\"");
   assert_eq!(
-    shell_escape_path("~/src/dotfiles", current_dir)?,
+    shell_escape_relative_path("~/src/dotfiles"),
     "\"$HOME\"/src/dotfiles"
   );
   assert_eq!(
-    shell_escape_path("~/My Files/it's", current_dir)?,
+    shell_escape_relative_path("~/My Files/it's"),
     "\"$HOME\"/'My Files/it'\\''s'"
   );
-  assert_eq!(shell_escape_path("/abs/path", current_dir)?, "/abs/path");
-  assert_eq!(
-    shell_escape_path("sub/dir", current_dir)?,
-    "/repo/config/sub/dir"
-  );
-  Ok(())
+  assert_eq!(shell_escape_relative_path("/abs/path"), "/abs/path");
+  assert_eq!(shell_escape_relative_path("sub/dir"), "sub/dir");
+  assert_eq!(shell_escape_relative_path("my dir/file"), "'my dir/file'");
 }
 
 #[test]
-fn shell_escape_parent_path_handles_tilde_relative_and_absolute() -> Result<(), DotfilesError> {
-  let current_dir = Path::new("/repo/config");
-  assert_eq!(shell_escape_parent_path("~", current_dir)?, None);
+fn shell_escape_runtime_absolute_path_uses_pwd_and_home() {
+  assert_eq!(shell_escape_runtime_absolute_path("~"), "\"$HOME\"");
+  assert_eq!(shell_escape_runtime_absolute_path("~/"), "\"$HOME\"");
   assert_eq!(
-    shell_escape_parent_path("~/a", current_dir)?,
+    shell_escape_runtime_absolute_path("~/src/dotfiles"),
+    "\"$HOME\"/src/dotfiles"
+  );
+  assert_eq!(shell_escape_runtime_absolute_path("."), "\"$PWD\"");
+  assert_eq!(shell_escape_runtime_absolute_path("./"), "\"$PWD\"");
+  assert_eq!(
+    shell_escape_runtime_absolute_path("./sub/file"),
+    "\"$PWD\"/sub/file"
+  );
+  assert_eq!(
+    shell_escape_runtime_absolute_path("sub/my file"),
+    "\"$PWD\"/'sub/my file'"
+  );
+  assert_eq!(
+    shell_escape_runtime_absolute_path("../other/file"),
+    "\"$PWD\"/../other/file"
+  );
+  assert_eq!(shell_escape_runtime_absolute_path("/abs/path"), "/abs/path");
+}
+
+#[test]
+fn shell_escape_relative_parent_path_handles_all_cases() {
+  assert_eq!(shell_escape_relative_parent_path("~"), None);
+  assert_eq!(
+    shell_escape_relative_parent_path("~/a"),
     Some("\"$HOME\"".to_owned())
   );
   assert_eq!(
-    shell_escape_parent_path("~/a/b/c", current_dir)?,
+    shell_escape_relative_parent_path("~/a/b/c"),
     Some("\"$HOME\"/a/b".to_owned())
   );
+  assert_eq!(shell_escape_relative_parent_path("file"), None);
+  assert_eq!(shell_escape_relative_parent_path("./file"), None);
   assert_eq!(
-    shell_escape_parent_path("file", current_dir)?,
-    Some("/repo/config".to_owned())
+    shell_escape_relative_parent_path("sub/file"),
+    Some("sub".to_owned())
   );
   assert_eq!(
-    shell_escape_parent_path("sub/file", current_dir)?,
-    Some("/repo/config/sub".to_owned())
+    shell_escape_relative_parent_path("../sub/file"),
+    Some("../sub".to_owned())
   );
   assert_eq!(
-    shell_escape_parent_path("/tmp/sub/file", current_dir)?,
+    shell_escape_relative_parent_path("/tmp/sub/file"),
     Some("/tmp/sub".to_owned())
   );
-  assert_eq!(shell_escape_parent_path("/", current_dir)?, None);
-  Ok(())
+  assert_eq!(shell_escape_relative_parent_path("/"), None);
+}
+
+#[test]
+fn normalize_and_relative_path_navigate_up_down_and_sideways() {
+  assert_eq!(
+    normalize_path(Path::new("/a/b/../c/./d")),
+    PathBuf::from("/a/c/d")
+  );
+  assert_eq!(normalize_path(Path::new(".")), PathBuf::from("."));
+
+  assert_eq!(
+    relative_path(Path::new("/repo/tests"), Path::new("/repo/tests")),
+    Some(PathBuf::from("."))
+  );
+  assert_eq!(
+    relative_path(Path::new("/repo"), Path::new("/repo/tests")),
+    Some(PathBuf::from("tests"))
+  );
+  assert_eq!(
+    relative_path(
+      Path::new("/repo/configs/zsh"),
+      Path::new("/repo/configs/git")
+    ),
+    Some(PathBuf::from("../git"))
+  );
+  assert_eq!(
+    relative_path(Path::new("/repo/a/b/c"), Path::new("/repo")),
+    Some(PathBuf::from("../../.."))
+  );
+  assert_eq!(
+    relative_path(Path::new("/repo/a/b/c"), Path::new("/repo/x/y")),
+    Some(PathBuf::from("../../../x/y"))
+  );
+  assert_eq!(
+    relative_path(Path::new("/repo/tests"), Path::new("relative")),
+    None
+  );
+}
+
+#[test]
+fn shell_cd_command_handles_leading_dash() {
+  assert_eq!(shell_cd_command("sub/dir"), "cd sub/dir");
+  assert_eq!(shell_cd_command("../other"), "cd ../other");
+  assert_eq!(shell_cd_command("my dir"), "cd 'my dir'");
+  assert_eq!(shell_cd_command("-weird"), "cd -- -weird");
 }
 
 #[cfg(unix)]
 #[test]
-fn helper_shell_functions_are_valid_posix_sh() {
+fn helper_shell_functions_are_valid_zsh() {
   use std::process::Command;
 
   let script = format!(
-    "#!/bin/sh\nset -eu\n{}\n{}\n",
+    "#!/bin/zsh\nset -eu\n{}\n{}\n",
     ci_check_shell_function(),
     resolve_symlink_target_shell_function()
   );
-  let output = Command::new("/bin/sh")
+  let output = Command::new("zsh")
     .arg("-n")
     .arg("-c")
     .arg(&script)
     .output()
-    .expect("failed to run /bin/sh -n");
+    .expect("failed to run zsh -n");
   assert!(
     output.status.success(),
-    "sh -n failed: {}",
+    "zsh -n failed: {}",
     String::from_utf8_lossy(&output.stderr)
   );
 }

@@ -20,7 +20,10 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 use std::convert::TryFrom;
+use std::path::{Path, PathBuf};
 
+use dotfiles_core::path::{convert_path_to_absolute, relative_path};
+use dotfiles_core::shell::shell_escape;
 use dotfiles_core::Action;
 
 use dotfiles_actions::ohmyzsh_install::action::OhMyZshInstallAction;
@@ -30,10 +33,44 @@ use log::info;
 
 use crate::{
   context::Context,
-  flags::{Command, FlagData},
+  flags::{Command, FlagData, LogLevelFilter},
 };
 
 use dotfiles_core::error::DotfilesError;
+
+fn sanitize_cli_path(raw: &str, abs_path: &Path, base_dir: &Path) -> String {
+  if !Path::new(raw).is_absolute() {
+    return raw.to_owned();
+  }
+  relative_path(base_dir, abs_path)
+    .and_then(|p| p.to_str().map(ToOwned::to_owned))
+    .or_else(|| {
+      abs_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(ToOwned::to_owned)
+    })
+    .unwrap_or_else(|| raw.to_owned())
+}
+
+fn format_generate_script_command(
+  flag_data: &FlagData,
+  file_display: &str,
+  output_display: Option<&str>,
+) -> String {
+  let mut parts = vec!["dotfiles".to_owned()];
+  if flag_data.log_level_filter != LogLevelFilter::Info {
+    parts.push("--log-level-filter".to_owned());
+    parts.push(flag_data.log_level_filter.as_cli_str().to_owned());
+  }
+  parts.push("generate-script".to_owned());
+  parts.push(shell_escape(file_display));
+  if let Some(out) = output_display {
+    parts.push("-o".to_owned());
+    parts.push(shell_escape(out));
+  }
+  parts.join(" ")
+}
 
 pub fn process(flag_data: &FlagData) -> Result<(), DotfilesError> {
   match &flag_data.command {
@@ -58,7 +95,36 @@ pub fn process(flag_data: &FlagData) -> Result<(), DotfilesError> {
     Command::GenerateScript { file, output } => {
       let mut ctx = Context::try_from(file.as_str())?;
       ctx.parse_file()?;
-      let script = ctx.generate_script()?;
+
+      let (base_dir, output_display): (PathBuf, Option<String>) = match output {
+        Some(output_path) => {
+          let abs_output = convert_path_to_absolute(Path::new(output_path), None)?;
+          let dir = abs_output
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
+          let display = sanitize_cli_path(output_path, &abs_output, &dir);
+          (dir, Some(display))
+        }
+        None => {
+          let dir = if Path::new(file).is_absolute() {
+            ctx
+              .file()
+              .parent()
+              .map(Path::to_path_buf)
+              .unwrap_or_else(|| PathBuf::from("."))
+          } else {
+            std::env::current_dir().map_err(DotfilesError::from_io_error)?
+          };
+          (dir, None)
+        }
+      };
+
+      let file_display = sanitize_cli_path(file, ctx.file(), &base_dir);
+      let command_str =
+        format_generate_script_command(flag_data, &file_display, output_display.as_deref());
+      let script = ctx.generate_script_with_options(Some(&base_dir), Some(&command_str))?;
+
       match output {
         Some(output_path) => {
           std::fs::write(output_path, script).map_err(DotfilesError::from_io_error)?;

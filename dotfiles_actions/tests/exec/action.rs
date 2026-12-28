@@ -147,8 +147,8 @@ fn exec_action_generates_script() -> Result<(), DotfilesError> {
     vec![
       "if ! is_running_in_ci; then",
       "  printf '%s\\n' 'Say hello'",
-      "  printf 'Running command: %s\\n' 'cd \"/home/user\" && echo hi'",
-      "  (cd \"/home/user\" && echo hi)",
+      "  printf 'Running command: %s\\n' 'echo hi'",
+      "  zsh -c 'echo hi'",
       "fi",
     ]
   );

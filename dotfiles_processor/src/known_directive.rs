@@ -20,7 +20,7 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 use std::convert::TryFrom;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[cfg(target_os = "linux")]
 use dotfiles_actions::apt::action::AptAction;
@@ -32,11 +32,12 @@ use dotfiles_actions::exec::action::ExecAction;
 use dotfiles_actions::link::action::NativeLinkAction;
 
 use dotfiles_core::error::{DotfilesError, ErrorType};
+use dotfiles_core::path::relative_path;
 use dotfiles_core::yaml_util::map_yaml_array;
 use dotfiles_core::{Action, Settings};
 use strict_yaml_rust::StrictYaml;
 
-use crate::context::Context;
+use crate::context::{Context, ScriptBuilder};
 
 #[derive(Clone)]
 pub enum KnownDirective {
@@ -132,35 +133,72 @@ impl KnownAction {
     }
   }
 
-  pub fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
+  pub(crate) fn collect_script(
+    &self,
+    context_dir: &Path,
+    builder: &mut ScriptBuilder,
+  ) -> Result<(), DotfilesError> {
     match self {
       #[cfg(target_os = "linux")]
-      KnownAction::Apt(action) => action.generate_script_with_conditions().map_err(|mut err| {
-        err.add_message_prefix("Generating script for apt action".into());
-        err
-      }),
+      KnownAction::Apt(action) => {
+        let commands = action
+          .generate_script_with_conditions()
+          .map_err(|mut err| {
+            err.add_message_prefix("Generating script for apt action".into());
+            err
+          })?;
+        builder.push_action(context_dir, commands)
+      }
       #[cfg(any(target_os = "linux", target_os = "macos"))]
-      KnownAction::Brew(action) => action.generate_script_with_conditions().map_err(|mut err| {
-        err.add_message_prefix("Generating script for brew action".into());
-        err
-      }),
-      KnownAction::Create(action) => action.generate_script_with_conditions().map_err(|mut err| {
-        err.add_message_prefix("Generating script for create action".into());
-        err
-      }),
-      KnownAction::Exec(action) => action.generate_script_with_conditions().map_err(|mut err| {
-        err.add_message_prefix("Generating script for exec action".into());
-        err
-      }),
+      KnownAction::Brew(action) => {
+        let commands = action
+          .generate_script_with_conditions()
+          .map_err(|mut err| {
+            err.add_message_prefix("Generating script for brew action".into());
+            err
+          })?;
+        builder.push_action(context_dir, commands)
+      }
+      KnownAction::Create(action) => {
+        let commands = action
+          .generate_script_with_conditions()
+          .map_err(|mut err| {
+            err.add_message_prefix("Generating script for create action".into());
+            err
+          })?;
+        builder.push_action(context_dir, commands)
+      }
+      KnownAction::Exec(action) => {
+        let commands = action
+          .generate_script_with_conditions()
+          .map_err(|mut err| {
+            err.add_message_prefix("Generating script for exec action".into());
+            err
+          })?;
+        builder.push_action(context_dir, commands)
+      }
       #[cfg(unix)]
-      KnownAction::Link(action) => action.generate_script_with_conditions().map_err(|mut err| {
-        err.add_message_prefix("Generating script for link action".into());
-        err
-      }),
+      KnownAction::Link(action) => {
+        let commands = action
+          .generate_script_with_conditions()
+          .map_err(|mut err| {
+            err.add_message_prefix("Generating script for link action".into());
+            err
+          })?;
+        builder.push_action(context_dir, commands)
+      }
       KnownAction::Subconfig(subcontext) => {
-        let mut lines = vec![format!("# Subconfig: {}", subcontext.file().display())];
-        lines.extend(subcontext.collect_script_lines()?);
-        Ok(lines)
+        let label = relative_path(context_dir, subcontext.file())
+          .and_then(|p| p.to_str().map(ToOwned::to_owned))
+          .or_else(|| {
+            subcontext
+              .file()
+              .file_name()
+              .and_then(|n| n.to_str())
+              .map(ToOwned::to_owned)
+          })
+          .unwrap_or_else(|| "subconfig".to_owned());
+        builder.push_subconfig(label, |b| subcontext.collect_script(b))
       }
     }
   }

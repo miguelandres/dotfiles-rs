@@ -28,7 +28,9 @@ use dotfiles_core::error::ErrorType;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::path::process_home_dir_in_path;
 use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
-use dotfiles_core::shell::{shell_escape_parent_path, shell_escape_path};
+use dotfiles_core::shell::{
+  shell_escape_relative_parent_path, shell_escape_relative_path, shell_escape_runtime_absolute_path,
+};
 use dotfiles_core::yaml_util::{self, get_boolean_setting_from_context};
 use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
 use filesystem::FakeFileSystem;
@@ -253,8 +255,8 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
   }
 
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
-    let path = shell_escape_path(self.path(), &self.current_dir)?;
-    let raw_target = shell_escape_path(self.target(), &self.current_dir)?;
+    let path = shell_escape_relative_path(self.path());
+    let raw_target = shell_escape_runtime_absolute_path(self.target());
     let mut commands = Vec::new();
 
     let target_ref = if self.resolve_symlink_target() {
@@ -273,7 +275,7 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
     }
 
     if self.create_parent_dirs() {
-      if let Some(parent) = shell_escape_parent_path(self.path(), &self.current_dir)? {
+      if let Some(parent) = shell_escape_relative_parent_path(self.path()) {
         commands.push(format!("mkdir -p {parent}"));
       }
     }

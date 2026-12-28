@@ -21,11 +21,9 @@
 
 //! Helpers for generating POSIX-compliant shell script commands.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::action::CI_ENV_VARS;
-use crate::error::{DotfilesError, ErrorType};
-use crate::path::convert_path_to_absolute;
 
 /// Escapes a string so it is treated as a single literal word by a POSIX shell (`/bin/sh`).
 ///
@@ -44,58 +42,78 @@ pub fn shell_escape(value: &str) -> String {
   format!("'{}'", value.replace('\'', "'\\''"))
 }
 
-/// Formats a path for use in a POSIX shell script, preserving `~` prefixes as `"$HOME"` and
-/// resolving relative paths against `current_dir`.
-pub fn shell_escape_path(path: &str, current_dir: &Path) -> Result<String, DotfilesError> {
+/// Formats a path for use in a POSIX shell script relative to the current working directory.
+///
+/// Preserves `~` prefixes as `"$HOME"` and leaves relative paths relative (assuming `$PWD` is the
+/// directory of the corresponding configuration file).
+pub fn shell_escape_relative_path(path: &str) -> String {
   if path == "~" {
-    return Ok("\"$HOME\"".to_owned());
+    return "\"$HOME\"".to_owned();
   }
   if let Some(rest) = path.strip_prefix("~/") {
     if rest.is_empty() {
-      return Ok("\"$HOME\"".to_owned());
+      return "\"$HOME\"".to_owned();
     }
-    return Ok(format!("\"$HOME\"/{}", shell_escape(rest)));
+    return format!("\"$HOME\"/{}", shell_escape(rest));
   }
-
-  let abs_path = convert_path_to_absolute(&PathBuf::from(path), Some(current_dir))?;
-  let abs_str = abs_path.to_str().ok_or_else(|| {
-    DotfilesError::from(
-      format!("Path {:?} contains invalid UTF-8", abs_path),
-      ErrorType::CoreError,
-    )
-  })?;
-  Ok(shell_escape(abs_str))
+  shell_escape(path)
 }
 
-/// Returns the parent directory of `path` formatted for a POSIX shell script, preserving `~`
-/// prefixes as `"$HOME"` and resolving relative paths against `current_dir`.
-pub fn shell_escape_parent_path(
-  path: &str,
-  current_dir: &Path,
-) -> Result<Option<String>, DotfilesError> {
+/// Formats a path so that it resolves to an absolute path at runtime in a POSIX shell script,
+/// without hardcoding any host-specific path prefix.
+///
+/// * `~` / `~/...` -> `"$HOME"` / `"$HOME"/...`
+/// * Relative paths -> `"$PWD"` / `"$PWD"/...`
+/// * Explicit absolute paths -> escaped as-is
+pub fn shell_escape_runtime_absolute_path(path: &str) -> String {
   if path == "~" {
-    return Ok(None);
+    return "\"$HOME\"".to_owned();
+  }
+  if let Some(rest) = path.strip_prefix("~/") {
+    if rest.is_empty() {
+      return "\"$HOME\"".to_owned();
+    }
+    return format!("\"$HOME\"/{}", shell_escape(rest));
+  }
+  if Path::new(path).is_absolute() {
+    return shell_escape(path);
+  }
+  let trimmed = path.strip_prefix("./").unwrap_or(path);
+  if trimmed.is_empty() || trimmed == "." {
+    return "\"$PWD\"".to_owned();
+  }
+  format!("\"$PWD\"/{}", shell_escape(trimmed))
+}
+
+/// Returns the parent directory of `path` formatted relative to the current working directory for
+/// a POSIX shell script, or `None` if no parent directory needs to be created (e.g., `~`, `/`, or
+/// a single-component relative path in the current directory).
+pub fn shell_escape_relative_parent_path(path: &str) -> Option<String> {
+  if path == "~" {
+    return None;
   }
   if path.starts_with("~/") {
     return Path::new(path)
       .parent()
       .and_then(|parent| parent.to_str())
-      .map(|parent_str| shell_escape_path(parent_str, current_dir))
-      .transpose();
+      .map(shell_escape_relative_path);
   }
-  let abs_path = convert_path_to_absolute(&PathBuf::from(path), Some(current_dir))?;
-  abs_path
-    .parent()
-    .map(|parent| {
-      let parent_str = parent.to_str().ok_or_else(|| {
-        DotfilesError::from(
-          format!("Path {:?} contains invalid UTF-8", parent),
-          ErrorType::CoreError,
-        )
-      })?;
-      Ok(shell_escape(parent_str))
-    })
-    .transpose()
+  let parent = Path::new(path).parent()?;
+  let parent_str = parent.to_str()?;
+  if parent_str.is_empty() || parent_str == "." {
+    return None;
+  }
+  Some(shell_escape(parent_str))
+}
+
+/// Formats a `cd` command to change into `relative_dir`, using `--` if the path starts with `-`.
+pub fn shell_cd_command(relative_dir: &str) -> String {
+  let escaped = shell_escape(relative_dir);
+  if relative_dir.starts_with('-') {
+    format!("cd -- {escaped}")
+  } else {
+    format!("cd {escaped}")
+  }
 }
 
 /// Returns a POSIX shell function `is_running_in_ci` that checks all environment variables in

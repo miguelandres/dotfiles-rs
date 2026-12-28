@@ -222,7 +222,7 @@ fn create_action_generates_script() -> Result<(), DotfilesError> {
   )?;
   assert_eq!(
     action.generate_script()?,
-    vec!["[ -d /home/user/sub/target ] || mkdir /home/user/sub/target"]
+    vec!["[ -d sub/target ] || mkdir sub/target"]
   );
 
   let parent_action = FakeCreateAction::new(
