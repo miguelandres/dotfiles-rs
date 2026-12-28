@@ -24,7 +24,11 @@ use std::path::PathBuf;
 
 use crate::utils::read_test_yaml;
 
-use dotfiles_core::{error::DotfilesError, settings::Settings};
+#[cfg(target_os = "macos")]
+use dotfiles_actions::brew::action::{MacAppStoreCommand, MacAppStoreItem};
+#[cfg(target_os = "macos")]
+use dotfiles_actions::install_command::InstallCommand;
+use dotfiles_core::{error::DotfilesError, settings::Settings, Action};
 
 #[test]
 fn brew_action_force_casks_parsed() -> Result<(), DotfilesError> {
@@ -89,8 +93,6 @@ fn brew_action_adopt_casks_parsed() -> Result<(), DotfilesError> {
 #[cfg(target_os = "macos")]
 #[test]
 fn brew_action_with_mas_parsed() -> Result<(), DotfilesError> {
-  use dotfiles_actions::brew::action::MacAppStoreItem;
-
   let default_settings = Settings::new();
   let yaml = read_test_yaml("directive/brew/with_mas.yaml")
     .unwrap()
@@ -158,9 +160,6 @@ fn brew_action_auto_trust_taps_parsed() -> Result<(), DotfilesError> {
 #[cfg(target_os = "macos")]
 #[test]
 fn mac_app_store_command_construction() {
-  use dotfiles_actions::brew::action::{MacAppStoreCommand, MacAppStoreItem};
-  use dotfiles_actions::install_command::InstallCommand;
-
   let apps = vec![
     MacAppStoreItem::from((123, "Excel".to_owned())),
     MacAppStoreItem::from((155, "Microsoft Word".to_owned())),
@@ -177,8 +176,6 @@ fn mac_app_store_command_construction() {
 
 #[test]
 fn brew_action_generates_script() -> Result<(), DotfilesError> {
-  use dotfiles_core::Action;
-
   let default_settings = Settings::new();
   let yaml = read_test_yaml("directive/brew/auto_trust_taps.yaml")
     .unwrap()
@@ -211,8 +208,6 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
 #[cfg(target_os = "macos")]
 #[test]
 fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), DotfilesError> {
-  use dotfiles_core::Action;
-
   let default_settings = Settings::new();
   let yaml = read_test_yaml("directive/brew/with_mas.yaml")
     .unwrap()

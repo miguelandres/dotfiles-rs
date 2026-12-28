@@ -20,6 +20,8 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::process::Command;
 
 use dotfiles_core::path::{normalize_path, relative_path};
 use dotfiles_core::shell::{
@@ -159,8 +161,6 @@ fn shell_cd_command_handles_leading_dash() {
 #[cfg(unix)]
 #[test]
 fn helper_shell_functions_are_valid_zsh() {
-  use std::process::Command;
-
   let script = format!(
     "#!/bin/zsh\nset -eu\n{}\n{}\n",
     ci_check_shell_function(),

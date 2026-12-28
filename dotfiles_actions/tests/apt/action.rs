@@ -24,7 +24,7 @@ use std::path::PathBuf;
 
 use crate::utils::read_test_yaml;
 
-use dotfiles_core::{error::DotfilesError, settings::Settings};
+use dotfiles_core::{error::DotfilesError, settings::Settings, Action};
 
 #[test]
 fn apt_action_parsed() -> Result<(), DotfilesError> {
@@ -45,8 +45,6 @@ fn apt_action_parsed() -> Result<(), DotfilesError> {
 
 #[test]
 fn apt_action_generates_script() -> Result<(), DotfilesError> {
-  use dotfiles_core::Action;
-
   let action =
     dotfiles_actions::apt::action::AptAction::new(false, vec!["fzf".into(), "zsh".into()]);
   assert_eq!(

@@ -19,8 +19,10 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use std::convert::TryFrom;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 use dotfiles_core::path::{convert_path_to_absolute, relative_path};
 use dotfiles_core::shell::shell_escape;
@@ -85,7 +87,7 @@ pub fn process(flag_data: &FlagData) -> Result<(), DotfilesError> {
       OhMyZshInstallAction::new(skip_chsh.to_owned()).execute()
     }
     Command::ApplyConfig { file, dry_run } => {
-      let mut ctx = Context::try_from(file.as_str())?;
+      let mut ctx = Context::from_str(file)?;
       ctx.parse_file()?;
       if !dry_run {
         ctx.run()?;
@@ -93,7 +95,7 @@ pub fn process(flag_data: &FlagData) -> Result<(), DotfilesError> {
       Ok(())
     }
     Command::GenerateScript { file, output } => {
-      let mut ctx = Context::try_from(file.as_str())?;
+      let mut ctx = Context::from_str(file)?;
       ctx.parse_file()?;
 
       let (base_dir, output_display): (PathBuf, Option<String>) = match output {
@@ -130,7 +132,6 @@ pub fn process(flag_data: &FlagData) -> Result<(), DotfilesError> {
           std::fs::write(output_path, script).map_err(DotfilesError::from_io_error)?;
           #[cfg(unix)]
           {
-            use std::os::unix::fs::PermissionsExt;
             let perms = std::fs::Permissions::from_mode(0o755);
             std::fs::set_permissions(output_path, perms).map_err(DotfilesError::from_io_error)?;
           }

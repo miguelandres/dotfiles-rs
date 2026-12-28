@@ -23,6 +23,7 @@ use std::{
   collections::HashMap,
   convert::TryFrom,
   path::{Path, PathBuf},
+  str::FromStr,
 };
 
 use dotfiles_core::{
@@ -135,9 +136,10 @@ pub struct Context {
   file: PathBuf,
 }
 
-impl TryFrom<&str> for Context {
-  type Error = DotfilesError;
-  fn try_from(file_name: &str) -> Result<Self, Self::Error> {
+impl FromStr for Context {
+  type Err = DotfilesError;
+
+  fn from_str(file_name: &str) -> Result<Self, Self::Err> {
     log::debug!("creating context for {:?}", file_name);
     let absolute_file = convert_path_to_absolute(&PathBuf::from(file_name), None)?;
     log::debug!("Absolute file name: {:?}", absolute_file.to_str());

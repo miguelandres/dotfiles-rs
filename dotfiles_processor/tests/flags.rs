@@ -18,12 +18,11 @@
 // LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use dotfiles_processor::flags::{Command, FlagData};
 
 #[test]
 fn verify_cli() {
-  use clap::CommandFactory;
   FlagData::command().debug_assert()
 }
 

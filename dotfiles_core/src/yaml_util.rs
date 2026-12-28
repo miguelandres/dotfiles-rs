@@ -22,7 +22,7 @@
 //! Module that defines helper functions to process YAML configuration sources.
 extern crate strict_yaml_rust;
 
-use std::{path::Path, str::FromStr, vec};
+use std::{collections::hash_map::Entry, path::Path, str::FromStr, vec};
 
 use crate::{
   error::{fold_until_first_err, DotfilesError, ErrorType},
@@ -539,21 +539,18 @@ pub fn parse_context_defaults(
         ))
       }
     },
-    |mut settings, (setting_name, val)| {
-      use std::collections::hash_map::Entry;
-      match settings.entry(setting_name) {
-        Entry::Occupied(entry) => Err(DotfilesError::from(
-          format!(
-            "Action type {} configuration contains duplicated setting {}",
-            name,
-            entry.key()
-          ),
-          ErrorType::InconsistentConfigurationError,
-        )),
-        Entry::Vacant(entry) => {
-          entry.insert(val);
-          Ok(settings)
-        }
+    |mut settings, (setting_name, val)| match settings.entry(setting_name) {
+      Entry::Occupied(entry) => Err(DotfilesError::from(
+        format!(
+          "Action type {} configuration contains duplicated setting {}",
+          name,
+          entry.key()
+        ),
+        ErrorType::InconsistentConfigurationError,
+      )),
+      Entry::Vacant(entry) => {
+        entry.insert(val);
+        Ok(settings)
       }
     },
   )
