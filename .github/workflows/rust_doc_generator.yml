@@ -17,7 +17,7 @@ jobs:
       - name: Setup rust
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: nightly
+          toolchain: stable
           components: rustfmt, rust-src
       - name: Build
         run: cargo doc --all --no-deps

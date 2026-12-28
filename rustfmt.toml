@@ -1,4 +1,2 @@
-tab_spaces=2
-wrap_comments=true
+tab_spaces = 2
 max_width = 100
-comment_width =100

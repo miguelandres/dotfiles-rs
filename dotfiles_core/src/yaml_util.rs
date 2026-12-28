@@ -540,18 +540,21 @@ pub fn parse_context_defaults(
       }
     },
     |mut settings, (setting_name, val)| {
-      settings
-        .try_insert(setting_name.clone(), val)
-        .map_err(|_| {
-          DotfilesError::from(
-            format!(
-              "Action type {} configuration contains duplicated setting {}",
-              name, setting_name
-            ),
-            ErrorType::InconsistentConfigurationError,
-          )
-        })?;
-      Ok(settings)
+      use std::collections::hash_map::Entry;
+      match settings.entry(setting_name) {
+        Entry::Occupied(entry) => Err(DotfilesError::from(
+          format!(
+            "Action type {} configuration contains duplicated setting {}",
+            name,
+            entry.key()
+          ),
+          ErrorType::InconsistentConfigurationError,
+        )),
+        Entry::Vacant(entry) => {
+          entry.insert(val);
+          Ok(settings)
+        }
+      }
     },
   )
 }

@@ -21,7 +21,6 @@
 
 #![warn(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
-#![feature(map_try_insert)]
 
 //! The core of Dotfiles-rs is basically a set of [actions](action::Action)
 //! built from configuration sources (StrictYaml is the only supported configuration source

@@ -21,7 +21,6 @@
 
 #![warn(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
-#![feature(io_error_more)]
 
 //! This crate contains all concrete [actions](dotfiles_core::action::Action).
 //! They are contained in each of the modules in this crate:

@@ -24,7 +24,6 @@
 use std::fmt::Formatter;
 
 use getset::Getters;
-use itertools::fold;
 use std::fmt::Display;
 use std::io::Error as IoError;
 use strict_yaml_rust::ScanError;
@@ -34,15 +33,12 @@ use subprocess::ExitStatus;
 /// Executes the `process_function` on each of the items in the `iterable`, and then returns
 /// `Ok(())`. It stops execution if any of the process functions returns an Error, and returns said
 /// error.
-pub fn process_until_first_err<I, F, E>(iterable: I, mut process_function: F) -> Result<(), E>
+pub fn process_until_first_err<I, F, E>(iterable: I, process_function: F) -> Result<(), E>
 where
   I: IntoIterator,
   F: FnMut(I::Item) -> Result<(), E>,
 {
-  fold(iterable, Ok(()), |prev_res, item| match prev_res {
-    Ok(()) => process_function(item),
-    Err(err) => Err(err),
-  })
+  iterable.into_iter().try_for_each(process_function)
 }
 
 /// Executes the `process_function` on each of the items in the `iterable`, and folds them using the
@@ -51,7 +47,7 @@ where
 pub fn fold_until_first_err<I, Folded, Processed, F, P, E>(
   iterable: I,
   init: Result<Folded, E>,
-  process_function: P,
+  mut process_function: P,
   mut fold_function: F,
 ) -> Result<Folded, E>
 where
@@ -59,14 +55,10 @@ where
   F: FnMut(Folded, Processed) -> Result<Folded, E>,
   P: FnMut(I::Item) -> Result<Processed, E>,
 {
-  let processed_vec_res: Result<Vec<Processed>, E> =
-    iterable.into_iter().map(process_function).collect();
-
-  processed_vec_res.and_then(|processed_vec| {
-    fold(processed_vec, init, |prev_res, item| match prev_res {
-      Ok(prev_folded) => fold_function(prev_folded, item),
-      Err(err) => Err(err),
-    })
+  let init = init?;
+  iterable.into_iter().try_fold(init, |acc, item| {
+    let processed = process_function(item)?;
+    fold_function(acc, processed)
   })
 }
 
