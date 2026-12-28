@@ -25,9 +25,7 @@ use std::path::PathBuf;
 use crate::utils::read_test_yaml;
 
 #[cfg(target_os = "macos")]
-use dotfiles_actions::brew::{MacAppStoreCommand, MacAppStoreItem};
-#[cfg(target_os = "macos")]
-use dotfiles_actions::install_command::InstallCommand;
+use dotfiles_actions::brew::{mas_install_command, MacAppStoreItem};
 use dotfiles_core::{error::DotfilesError, settings::Settings, Action};
 
 #[test]
@@ -165,11 +163,12 @@ fn mac_app_store_command_construction() {
     MacAppStoreItem::from((155, "Microsoft Word".to_owned())),
   ];
 
-  let command = MacAppStoreCommand::from(apps);
+  let command = mas_install_command(&apps);
 
+  assert_eq!(command.program(), "mas");
   assert_eq!(
     command.args(),
-    &vec!["install".to_string(), "123".to_string(), "155".to_string()]
+    &["install".to_string(), "123".to_string(), "155".to_string()]
   );
   assert_eq!(command.action_name(), "mas");
 }

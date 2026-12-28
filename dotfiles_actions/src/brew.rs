@@ -31,22 +31,19 @@ use dotfiles_core::yaml_util::{
   get_optional_string_array_from_yaml_hash, process_value_from_yaml_hash,
 };
 use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
-use getset::Getters;
-#[cfg(target_os = "macos")]
-use log::info;
+use getset::{CopyGetters, Getters};
 #[cfg(target_os = "macos")]
 use std::fmt::Display;
 use std::path::Path;
 use strict_yaml_rust::StrictYaml;
-use subprocess::Exec;
 #[cfg(target_os = "macos")]
-#[derive(Getters, Eq, PartialEq, Debug, Clone)]
+#[derive(Getters, CopyGetters, Eq, PartialEq, Debug, Clone)]
 /// An item to download from the app store
 pub struct MacAppStoreItem {
-  #[getset(get)]
+  #[getset(get_copy = "pub")]
   /// Numeric ID from the app store
   id: i64,
-  #[getset(get)]
+  #[getset(get = "pub")]
   /// Human readable name.
   name: String,
 }
@@ -68,157 +65,63 @@ impl Display for MacAppStoreItem {
   }
 }
 
+/// Builds the `mas install` [`InstallCommand`] for the given Mac App Store items.
 #[cfg(target_os = "macos")]
-#[derive(Eq, PartialEq, Debug, Clone)]
-/// Command to download something from the mac app store
-pub struct MacAppStoreCommand {
-  items: Vec<MacAppStoreItem>,
-  args: Vec<String>,
+pub fn mas_install_command(items: &[MacAppStoreItem]) -> InstallCommand {
+  let mut args = vec!["install".into()];
+  args.extend(items.iter().map(|it| it.id().to_string()));
+  let labels = items.iter().map(ToString::to_string).collect();
+  InstallCommand::new("mas", args, "mas", "Installing from Mac App Store", labels)
 }
 
-#[cfg(target_os = "macos")]
-impl From<Vec<MacAppStoreItem>> for MacAppStoreCommand {
-  fn from(items: Vec<MacAppStoreItem>) -> Self {
-    let mut args: Vec<String> = items.iter().map(|it| it.id().to_string()).collect();
-    args.insert(0, "install".into());
-    MacAppStoreCommand { items, args }
-  }
+fn brew_tap_command(tap: &str) -> InstallCommand {
+  InstallCommand::new(
+    "brew",
+    vec!["tap".into(), tap.into()],
+    "tap",
+    "tapping",
+    vec![tap.into()],
+  )
 }
 
-#[cfg(target_os = "macos")]
-impl InstallCommand<MacAppStoreItem> for MacAppStoreCommand {
-  fn command_name(&self) -> &str {
-    "mas"
-  }
-
-  fn base_command(&self) -> Exec {
-    Exec::cmd("mas")
-  }
-
-  fn args(&self) -> &Vec<String> {
-    &self.args
-  }
-
-  fn action_description(&self) -> &str {
-    "Installing from Mac App Store"
-  }
-
-  fn items(&self) -> &Vec<MacAppStoreItem> {
-    &self.items
-  }
-
-  fn action_name(&self) -> &str {
-    "mas"
-  }
-
-  fn execute(&self) -> Result<(), DotfilesError> {
-    let item_list: String = self
-      .items()
-      .iter()
-      .map(|it| format!("{}", it))
-      .collect::<Vec<String>>()
-      .join(", ");
-    info!("{} {}", self.action_description(), item_list);
-    let mut cmd = self.base_command();
-    for arg in self.args().iter() {
-      cmd = cmd.arg(arg);
-    }
-    dotfiles_core::exec_wrapper::execute_commands(
-      vec![cmd],
-      format!("Couldn't {} {}", self.action_name(), item_list).as_str(),
-      format!(
-        "Unexpected error while {} {}",
-        self.action_description(),
-        item_list
-      )
-      .as_str(),
-    )
-  }
+fn brew_trust_command(tap: &str) -> InstallCommand {
+  InstallCommand::new(
+    "brew",
+    vec!["trust".into(), tap.into()],
+    "trust",
+    "trusting",
+    vec![tap.into()],
+  )
 }
 
-struct BrewCommand {
-  items: Vec<String>,
-  args: Vec<String>,
-  action_name: String,
-  action_description: String,
+fn brew_install_formulae_command(items: &[String]) -> InstallCommand {
+  let mut args = vec!["install".into()];
+  args.extend(items.iter().cloned());
+  InstallCommand::new(
+    "brew",
+    args,
+    "install formula",
+    "installing formula",
+    items.to_vec(),
+  )
 }
 
-impl InstallCommand<String> for BrewCommand {
-  fn command_name(&self) -> &str {
-    "brew"
+fn brew_install_casks_command(items: &[String], force: bool, adopt: bool) -> InstallCommand {
+  let mut args = vec!["install".into(), "--cask".into()];
+  if force {
+    args.push("--force".into());
   }
-
-  fn base_command(&self) -> Exec {
-    Exec::cmd("brew")
+  if adopt {
+    args.push("--adopt".into());
   }
-
-  fn args(&self) -> &Vec<String> {
-    &self.args
-  }
-
-  fn action_description(&self) -> &str {
-    &self.action_description
-  }
-
-  fn items(&self) -> &Vec<String> {
-    &self.items
-  }
-
-  fn action_name(&self) -> &str {
-    &self.action_name
-  }
-}
-impl BrewCommand {
-  fn tap(tap: &str) -> BrewCommand {
-    BrewCommand {
-      items: vec![tap.into()],
-      args: vec!["tap".into(), tap.into()],
-      action_name: "tap".into(),
-      action_description: "tapping".into(),
-    }
-  }
-
-  fn trust(tap: &str) -> BrewCommand {
-    BrewCommand {
-      items: vec![tap.into()],
-      args: vec!["trust".into(), tap.into()],
-      action_name: "trust".into(),
-      action_description: "trusting".into(),
-    }
-  }
-
-  fn install_formulae(items: &[String]) -> BrewCommand {
-    let mut args: Vec<String> = items.to_vec();
-    args.insert(0, "install".into());
-    BrewCommand {
-      items: items.to_vec(),
-      args,
-      action_name: "install formula".into(),
-      action_description: "installing formula".into(),
-    }
-  }
-
-  fn install_casks(items: &[String], force: &bool, adopt: &bool) -> BrewCommand {
-    let mut args = vec!["install".into(), "--cask".into()];
-    if *force {
-      args.push("--force".into())
-    }
-    if *adopt {
-      args.push("--adopt".into())
-    }
-    {
-      let mut items = items.to_vec();
-      args.append(&mut items)
-    }
-    let args = args;
-    let items = items.to_vec();
-    BrewCommand {
-      items,
-      args,
-      action_name: "install cask".into(),
-      action_description: "installing cask".into(),
-    }
-  }
+  args.extend(items.iter().cloned());
+  InstallCommand::new(
+    "brew",
+    args,
+    "install cask",
+    "installing cask",
+    items.to_vec(),
+  )
 }
 
 /// force casks
@@ -246,36 +149,35 @@ pub fn default_settings() -> Settings {
 }
 
 /// [BrewAction] Installs software using homebrew.
-#[derive(Eq, PartialEq, Debug, Getters)]
+#[derive(Eq, PartialEq, Debug, Getters, CopyGetters)]
 pub struct BrewAction {
   /// Skips this action if it is running in a CI environment.
-  #[get = "pub"]
   skip_in_ci: bool,
   /// Passes `--force` to `brew install --cask`.
-  #[get = "pub"]
+  #[getset(get_copy = "pub")]
   force_casks: bool,
-  // Passes `--adopt` to `brew install --cask` to prevent the install failure
+  /// Passes `--adopt` to `brew install --cask` to prevent the install failure
   /// when the app is already installed before the cask install.
-  #[get = "pub"]
+  #[getset(get_copy = "pub")]
   adopt_casks: bool,
   /// Automatically run `brew trust` on any custom taps.
-  #[get = "pub"]
+  #[getset(get_copy = "pub")]
   auto_trust_taps: bool,
   /// List of repositories to tap into using `brew tap`.
-  #[get = "pub"]
+  #[getset(get = "pub")]
   taps: Vec<String>,
   /// List of brew formulae to `brew install`, usually command line tools.
-  #[get = "pub"]
+  #[getset(get = "pub")]
   formulae: Vec<String>,
 
   /// List of casks to install. Casks usually are macOS apps with some sort of UI or framework
   /// dependencies.
-  #[get = "pub"]
+  #[getset(get = "pub")]
   casks: Vec<String>,
 
   #[cfg(target_os = "macos")]
   /// List of Mac OS apps to install from the App Store
-  #[get = "pub"]
+  #[getset(get = "pub")]
   mas_apps: Vec<MacAppStoreItem>,
 }
 impl BrewAction {
@@ -311,19 +213,19 @@ impl Action for BrewAction {
   fn execute(&self) -> Result<(), DotfilesError> {
     for tap in &self.taps {
       if self.auto_trust_taps {
-        BrewCommand::trust(tap).execute()?;
+        brew_trust_command(tap).execute()?;
       }
-      BrewCommand::tap(tap).execute()?;
+      brew_tap_command(tap).execute()?;
     }
     if !self.formulae.is_empty() {
-      BrewCommand::install_formulae(&self.formulae).execute()?;
+      brew_install_formulae_command(&self.formulae).execute()?;
     }
     if !self.casks.is_empty() {
-      BrewCommand::install_casks(&self.casks, self.force_casks(), self.adopt_casks()).execute()?;
+      brew_install_casks_command(&self.casks, self.force_casks(), self.adopt_casks()).execute()?;
     }
     #[cfg(target_os = "macos")]
     if !self.mas_apps.is_empty() {
-      MacAppStoreCommand::from(self.mas_apps.clone()).execute()?;
+      mas_install_command(&self.mas_apps).execute()?;
     }
     Ok(())
   }
@@ -336,16 +238,16 @@ impl Action for BrewAction {
     let mut commands = Vec::new();
     for tap in &self.taps {
       if self.auto_trust_taps {
-        commands.push(BrewCommand::trust(tap).to_shell_command());
+        commands.push(brew_trust_command(tap).to_shell_command());
       }
-      commands.push(BrewCommand::tap(tap).to_shell_command());
+      commands.push(brew_tap_command(tap).to_shell_command());
     }
     if !self.formulae.is_empty() {
-      commands.push(BrewCommand::install_formulae(&self.formulae).to_shell_command());
+      commands.push(brew_install_formulae_command(&self.formulae).to_shell_command());
     }
     if !self.casks.is_empty() {
       commands.push(
-        BrewCommand::install_casks(&self.casks, self.force_casks(), self.adopt_casks())
+        brew_install_casks_command(&self.casks, self.force_casks(), self.adopt_casks())
           .to_shell_command(),
       );
     }
@@ -357,7 +259,7 @@ impl Action for BrewAction {
         .map(|item| format!("{} ({})", item.name(), item.id()))
         .collect();
       commands.push(format!("# Mac App Store: {}", app_names.join(", ")));
-      commands.push(MacAppStoreCommand::from(self.mas_apps.clone()).to_shell_command());
+      commands.push(mas_install_command(&self.mas_apps).to_shell_command());
     }
     Ok(commands)
   }

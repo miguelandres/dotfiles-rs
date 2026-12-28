@@ -36,7 +36,7 @@ use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
 use filesystem::OsFileSystem;
 
-use getset::Getters;
+use getset::{CopyGetters, Getters};
 use log::info;
 
 use std::io::ErrorKind;
@@ -63,7 +63,7 @@ pub fn default_settings() -> Settings {
 }
 
 /// [CreateAction] creates a new [directory](CreateAction::directory) when executed
-#[derive(Derivative, Getters)]
+#[derive(Derivative, Getters, CopyGetters)]
 #[derivative(Debug, PartialEq)]
 pub struct CreateAction<F: FileSystem> {
   /// Skips this action if it is running in a CI environment.
@@ -75,18 +75,18 @@ pub struct CreateAction<F: FileSystem> {
   #[derivative(Debug = "ignore", PartialEq = "ignore")]
   fs: F,
   /// Directory to create. Can be absolute or relative.
-  #[get = "pub"]
+  #[getset(get = "pub")]
   directory: String,
   /// Force creation of the directory and all its parents if they do not
   /// exist already.
   ///
   /// Setting [`create_parent_dirs`](CreateAction::create_parent_dirs) to `true` is equivalent to
   /// using the `-p` flag in `mkdir`.
-  #[get = "pub"]
+  #[getset(get_copy = "pub")]
   create_parent_dirs: bool,
   /// Current directory that will be used to determine relative file locations if necessary. It
   /// must match the parent directory of the configuration file that declared this action.
-  #[get = "pub"]
+  #[getset(get = "pub")]
   current_dir: PathBuf,
 }
 

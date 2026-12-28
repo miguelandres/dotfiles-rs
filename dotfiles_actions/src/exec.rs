@@ -29,6 +29,7 @@ use dotfiles_core::error::DotfilesError;
 use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
 use dotfiles_core::shell::shell_escape;
 use dotfiles_core::{yaml_util, Action};
+use getset::{CopyGetters, Getters};
 use strict_yaml_rust::StrictYaml;
 use subprocess::Exec;
 
@@ -47,18 +48,22 @@ pub fn default_settings() -> Settings {
   ])
 }
 
-/// [ExecAction] Installs software using homebrew.
-#[derive(Eq, PartialEq, Debug)]
+/// [ExecAction] executes a command in the shell.
+#[derive(Eq, PartialEq, Debug, Getters, CopyGetters)]
 pub struct ExecAction {
   /// Skips this action if it is running in a CI environment.
   skip_in_ci: bool,
   /// Command to run (prefixed with `cd "<current_dir>" && ` for direct execution)
+  #[getset(get = "pub")]
   command: String,
   /// Raw command as written in configuration, without the `cd` prefix
+  #[getset(get = "pub")]
   raw_command: String,
-  /// Description
+  /// Description for the command to run.
+  #[getset(get = "pub")]
   description: Option<String>,
   /// Whether to print out the command for clarity.
+  #[getset(get_copy = "pub")]
   echo: bool,
 }
 
@@ -85,20 +90,6 @@ impl ExecAction {
     };
     log::trace!("Creating new {:?}", action);
     Ok(action)
-  }
-  /// The command to run
-  pub fn command(&self) -> &str {
-    self.command.as_str()
-  }
-
-  /// Whether to print out the command for clarity.
-  pub fn echo(&self) -> bool {
-    self.echo
-  }
-
-  /// Description for the command to run.
-  pub fn description(&self) -> Option<&String> {
-    self.description.as_ref()
   }
 }
 

@@ -31,50 +31,17 @@ use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
 use getset::Getters;
 use std::path::Path;
 use strict_yaml_rust::StrictYaml;
-use subprocess::Exec;
 
-struct AptCommand {
-  items: Vec<String>,
-  args: Vec<String>,
-}
-
-impl InstallCommand<String> for AptCommand {
-  fn command_name(&self) -> &str {
-    "sudo"
-  }
-
-  fn base_command(&self) -> Exec {
-    Exec::cmd("sudo")
-  }
-
-  fn args(&self) -> &Vec<String> {
-    &self.args
-  }
-
-  fn action_description(&self) -> &str {
-    "apt installing"
-  }
-
-  fn items(&self) -> &Vec<String> {
-    &self.items
-  }
-
-  fn action_name(&self) -> &str {
-    "apt install"
-  }
-}
-
-impl AptCommand {
-  fn install(items: &Vec<String>) -> AptCommand {
-    let mut arg_items = items.clone();
-    let mut args: Vec<String> = vec!["apt".into(), "install".into(), "-y".into()];
-    args.append(&mut arg_items);
-
-    AptCommand {
-      items: items.clone(),
-      args: args,
-    }
-  }
+fn apt_install_command(items: &[String]) -> InstallCommand {
+  let mut args = vec!["apt".into(), "install".into(), "-y".into()];
+  args.extend(items.iter().cloned());
+  InstallCommand::new(
+    "sudo",
+    args,
+    "apt install",
+    "apt installing",
+    items.to_vec(),
+  )
 }
 
 /// The string that identifies the list of packages to install
@@ -89,10 +56,9 @@ pub fn default_settings() -> Settings {
 #[derive(Eq, PartialEq, Debug, Getters)]
 pub struct AptAction {
   /// Skips this action if it is running in a CI environment.
-  #[get = "pub"]
   skip_in_ci: bool,
   /// List of packages to install.
-  #[get = "pub"]
+  #[getset(get = "pub")]
   packages: Vec<String>,
 }
 
@@ -111,7 +77,7 @@ impl AptAction {
 impl Action for AptAction {
   fn execute(&self) -> Result<(), DotfilesError> {
     if !self.packages.is_empty() {
-      AptCommand::install(&self.packages).execute()?;
+      apt_install_command(&self.packages).execute()?;
     }
     Ok(())
   }
@@ -122,7 +88,7 @@ impl Action for AptAction {
 
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
     if !self.packages.is_empty() {
-      Ok(vec![AptCommand::install(&self.packages).to_shell_command()])
+      Ok(vec![apt_install_command(&self.packages).to_shell_command()])
     } else {
       Ok(vec![])
     }

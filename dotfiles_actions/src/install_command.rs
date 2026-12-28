@@ -19,64 +19,77 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-//! Module that contains common code for all commands that install a package
+//! Common representation for package-manager commands (e.g. `brew`, `apt`, `mas`).
 
 use dotfiles_core::{error::DotfilesError, exec_wrapper::execute_commands, shell::shell_escape};
+use getset::{CopyGetters, Getters};
 use log::info;
-use std::fmt::Display;
 use subprocess::Exec;
 
-/// Trait that represents a command that installs an item using an action (brew install, brew
-/// install cask, apt install...)
-pub trait InstallCommand<F: Display> {
-  /// The program name for the base command (e.g. `"brew"`, `"sudo"`, `"mas"`).
-  fn command_name(&self) -> &str;
-  /// The base command to run
-  fn base_command(&self) -> Exec {
-    Exec::cmd(self.command_name())
+/// Represents a package-manager command (such as `brew install`, `apt install`, or `mas install`)
+/// that can be executed directly or formatted as a shell command.
+#[derive(Eq, PartialEq, Debug, Clone, Getters, CopyGetters)]
+pub struct InstallCommand {
+  /// The program name (e.g. `"brew"`, `"sudo"`, `"mas"`).
+  #[getset(get_copy = "pub")]
+  program: &'static str,
+  /// The arguments passed to the command.
+  #[getset(get = "pub")]
+  args: Vec<String>,
+  /// The short action name used in error messages (e.g. `"apt install"`, `"mas"`).
+  #[getset(get_copy = "pub")]
+  action_name: &'static str,
+  /// The human-readable description used in logs and error messages.
+  #[getset(get_copy = "pub")]
+  action_description: &'static str,
+  /// Formatted labels of the items being installed.
+  #[getset(get = "pub")]
+  items: Vec<String>,
+}
+
+impl InstallCommand {
+  /// Constructs a new [`InstallCommand`].
+  pub fn new(
+    program: &'static str,
+    args: Vec<String>,
+    action_name: &'static str,
+    action_description: &'static str,
+    items: Vec<String>,
+  ) -> Self {
+    Self {
+      program,
+      args,
+      action_name,
+      action_description,
+      items,
+    }
   }
-  /// The arguments to pass to the command
-  fn args(&self) -> &Vec<String>;
-  /// The description of the action to run, i.e. "Installing cask"
-  fn action_description(&self) -> &str;
-  /// The name of the action to run, i.e. "cask"
-  fn action_name(&self) -> &str;
 
-  /// The item actually being installed, for example a homebrew formula.
-  fn items(&self) -> &Vec<F>;
-
-  /// a list of items to display
-  fn formatted_item_list(&self) -> Vec<String> {
-    self.items().iter().map(|it| format!("{}", it)).collect()
-  }
-
-  /// Formats this command as a POSIX shell command string.
-  fn to_shell_command(&self) -> String {
-    let mut parts = Vec::with_capacity(1 + self.args().len());
-    parts.push(shell_escape(self.command_name()));
-    for arg in self.args() {
+  /// Formats this command as a shell command string.
+  pub fn to_shell_command(&self) -> String {
+    let mut parts = Vec::with_capacity(1 + self.args.len());
+    parts.push(shell_escape(self.program));
+    for arg in &self.args {
       parts.push(shell_escape(arg));
     }
     parts.join(" ")
   }
 
-  /// Runs the command to execut
-  fn execute(&self) -> Result<(), DotfilesError> {
-    let item_list: String = self.formatted_item_list().join(", ");
-    info!("{} {}", self.action_description(), item_list);
-    let mut cmd = self.base_command();
-    for arg in self.args().iter() {
+  /// Executes this command.
+  pub fn execute(&self) -> Result<(), DotfilesError> {
+    let item_list = self.items.join(", ");
+    info!("{} {}", self.action_description, item_list);
+    let mut cmd = Exec::cmd(self.program);
+    for arg in &self.args {
       cmd = cmd.arg(arg);
     }
     execute_commands(
       vec![cmd],
-      format!("Couldn't {} {}", self.action_name(), item_list).as_str(),
-      format!(
+      &format!("Couldn't {} {}", self.action_name, item_list),
+      &format!(
         "Unexpected error while {} {}",
-        self.action_description(),
-        item_list
-      )
-      .as_str(),
+        self.action_description, item_list
+      ),
     )
   }
 }
