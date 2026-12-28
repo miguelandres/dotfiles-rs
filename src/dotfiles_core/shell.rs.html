@@ -21,108 +21,126 @@
 <a href=#21 id=21 data-nosnippet>21</a>
 <a href=#22 id=22 data-nosnippet>22</a></span><span class="doccomment">//! Helpers for generating POSIX-compliant shell script commands.
 <a href=#23 id=23 data-nosnippet>23</a>
-<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">use </span>std::path::{Path, PathBuf};
+<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">use </span>std::path::Path;
 <a href=#25 id=25 data-nosnippet>25</a>
 <a href=#26 id=26 data-nosnippet>26</a><span class="kw">use </span><span class="kw">crate</span>::action::CI_ENV_VARS;
-<a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span><span class="kw">crate</span>::error::{DotfilesError, ErrorType};
-<a href=#28 id=28 data-nosnippet>28</a><span class="kw">use </span><span class="kw">crate</span>::path::convert_path_to_absolute;
-<a href=#29 id=29 data-nosnippet>29</a>
-<a href=#30 id=30 data-nosnippet>30</a><span class="doccomment">/// Escapes a string so it is treated as a single literal word by a POSIX shell (`/bin/sh`).
-<a href=#31 id=31 data-nosnippet>31</a>///
-<a href=#32 id=32 data-nosnippet>32</a>/// Strings composed exclusively of safe shell characters are returned unquoted for readability;
-<a href=#33 id=33 data-nosnippet>33</a>/// all other strings (including empty strings) are single-quoted with embedded single quotes
-<a href=#34 id=34 data-nosnippet>34</a>/// escaped as `'\''`.
-<a href=#35 id=35 data-nosnippet>35</a></span><span class="kw">pub fn </span>shell_escape(value: <span class="kw-2">&amp;</span>str) -&gt; String {
-<a href=#36 id=36 data-nosnippet>36</a>  <span class="kw">if </span>value.is_empty() {
-<a href=#37 id=37 data-nosnippet>37</a>    <span class="kw">return </span><span class="string">"''"</span>.to_owned();
-<a href=#38 id=38 data-nosnippet>38</a>  }
-<a href=#39 id=39 data-nosnippet>39</a>  <span class="kw">if </span>value.chars().all(|c| {
-<a href=#40 id=40 data-nosnippet>40</a>    c.is_ascii_alphanumeric() || <span class="macro">matches!</span>(c, <span class="string">'_' </span>| <span class="string">'-' </span>| <span class="string">'.' </span>| <span class="string">'/' </span>| <span class="string">':' </span>| <span class="string">'@' </span>| <span class="string">'+' </span>| <span class="string">',' </span>| <span class="string">'='</span>)
-<a href=#41 id=41 data-nosnippet>41</a>  }) {
-<a href=#42 id=42 data-nosnippet>42</a>    <span class="kw">return </span>value.to_owned();
-<a href=#43 id=43 data-nosnippet>43</a>  }
-<a href=#44 id=44 data-nosnippet>44</a>  <span class="macro">format!</span>(<span class="string">"'{}'"</span>, value.replace(<span class="string">'\''</span>, <span class="string">"'\\''"</span>))
-<a href=#45 id=45 data-nosnippet>45</a>}
-<a href=#46 id=46 data-nosnippet>46</a>
-<a href=#47 id=47 data-nosnippet>47</a><span class="doccomment">/// Formats a path for use in a POSIX shell script, preserving `~` prefixes as `"$HOME"` and
-<a href=#48 id=48 data-nosnippet>48</a>/// resolving relative paths against `current_dir`.
-<a href=#49 id=49 data-nosnippet>49</a></span><span class="kw">pub fn </span>shell_escape_path(path: <span class="kw-2">&amp;</span>str, current_dir: <span class="kw-2">&amp;</span>Path) -&gt; <span class="prelude-ty">Result</span>&lt;String, DotfilesError&gt; {
+<a href=#27 id=27 data-nosnippet>27</a>
+<a href=#28 id=28 data-nosnippet>28</a><span class="doccomment">/// Escapes a string so it is treated as a single literal word by a POSIX shell (`/bin/sh`).
+<a href=#29 id=29 data-nosnippet>29</a>///
+<a href=#30 id=30 data-nosnippet>30</a>/// Strings composed exclusively of safe shell characters are returned unquoted for readability;
+<a href=#31 id=31 data-nosnippet>31</a>/// all other strings (including empty strings) are single-quoted with embedded single quotes
+<a href=#32 id=32 data-nosnippet>32</a>/// escaped as `'\''`.
+<a href=#33 id=33 data-nosnippet>33</a></span><span class="kw">pub fn </span>shell_escape(value: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#34 id=34 data-nosnippet>34</a>  <span class="kw">if </span>value.is_empty() {
+<a href=#35 id=35 data-nosnippet>35</a>    <span class="kw">return </span><span class="string">"''"</span>.to_owned();
+<a href=#36 id=36 data-nosnippet>36</a>  }
+<a href=#37 id=37 data-nosnippet>37</a>  <span class="kw">if </span>value.chars().all(|c| {
+<a href=#38 id=38 data-nosnippet>38</a>    c.is_ascii_alphanumeric() || <span class="macro">matches!</span>(c, <span class="string">'_' </span>| <span class="string">'-' </span>| <span class="string">'.' </span>| <span class="string">'/' </span>| <span class="string">':' </span>| <span class="string">'@' </span>| <span class="string">'+' </span>| <span class="string">',' </span>| <span class="string">'='</span>)
+<a href=#39 id=39 data-nosnippet>39</a>  }) {
+<a href=#40 id=40 data-nosnippet>40</a>    <span class="kw">return </span>value.to_owned();
+<a href=#41 id=41 data-nosnippet>41</a>  }
+<a href=#42 id=42 data-nosnippet>42</a>  <span class="macro">format!</span>(<span class="string">"'{}'"</span>, value.replace(<span class="string">'\''</span>, <span class="string">"'\\''"</span>))
+<a href=#43 id=43 data-nosnippet>43</a>}
+<a href=#44 id=44 data-nosnippet>44</a>
+<a href=#45 id=45 data-nosnippet>45</a><span class="doccomment">/// Formats a path for use in a POSIX shell script relative to the current working directory.
+<a href=#46 id=46 data-nosnippet>46</a>///
+<a href=#47 id=47 data-nosnippet>47</a>/// Preserves `~` prefixes as `"$HOME"` and leaves relative paths relative (assuming `$PWD` is the
+<a href=#48 id=48 data-nosnippet>48</a>/// directory of the corresponding configuration file).
+<a href=#49 id=49 data-nosnippet>49</a></span><span class="kw">pub fn </span>shell_escape_relative_path(path: <span class="kw-2">&amp;</span>str) -&gt; String {
 <a href=#50 id=50 data-nosnippet>50</a>  <span class="kw">if </span>path == <span class="string">"~" </span>{
-<a href=#51 id=51 data-nosnippet>51</a>    <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="string">"\"$HOME\""</span>.to_owned());
+<a href=#51 id=51 data-nosnippet>51</a>    <span class="kw">return </span><span class="string">"\"$HOME\""</span>.to_owned();
 <a href=#52 id=52 data-nosnippet>52</a>  }
 <a href=#53 id=53 data-nosnippet>53</a>  <span class="kw">if let </span><span class="prelude-val">Some</span>(rest) = path.strip_prefix(<span class="string">"~/"</span>) {
 <a href=#54 id=54 data-nosnippet>54</a>    <span class="kw">if </span>rest.is_empty() {
-<a href=#55 id=55 data-nosnippet>55</a>      <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="string">"\"$HOME\""</span>.to_owned());
+<a href=#55 id=55 data-nosnippet>55</a>      <span class="kw">return </span><span class="string">"\"$HOME\""</span>.to_owned();
 <a href=#56 id=56 data-nosnippet>56</a>    }
-<a href=#57 id=57 data-nosnippet>57</a>    <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="macro">format!</span>(<span class="string">"\"$HOME\"/{}"</span>, shell_escape(rest)));
+<a href=#57 id=57 data-nosnippet>57</a>    <span class="kw">return </span><span class="macro">format!</span>(<span class="string">"\"$HOME\"/{}"</span>, shell_escape(rest));
 <a href=#58 id=58 data-nosnippet>58</a>  }
-<a href=#59 id=59 data-nosnippet>59</a>
-<a href=#60 id=60 data-nosnippet>60</a>  <span class="kw">let </span>abs_path = convert_path_to_absolute(<span class="kw-2">&amp;</span>PathBuf::from(path), <span class="prelude-val">Some</span>(current_dir))<span class="question-mark">?</span>;
-<a href=#61 id=61 data-nosnippet>61</a>  <span class="kw">let </span>abs_str = abs_path.to_str().ok_or_else(|| {
-<a href=#62 id=62 data-nosnippet>62</a>    DotfilesError::from(
-<a href=#63 id=63 data-nosnippet>63</a>      <span class="macro">format!</span>(<span class="string">"Path {:?} contains invalid UTF-8"</span>, abs_path),
-<a href=#64 id=64 data-nosnippet>64</a>      ErrorType::CoreError,
-<a href=#65 id=65 data-nosnippet>65</a>    )
-<a href=#66 id=66 data-nosnippet>66</a>  })<span class="question-mark">?</span>;
-<a href=#67 id=67 data-nosnippet>67</a>  <span class="prelude-val">Ok</span>(shell_escape(abs_str))
-<a href=#68 id=68 data-nosnippet>68</a>}
-<a href=#69 id=69 data-nosnippet>69</a>
-<a href=#70 id=70 data-nosnippet>70</a><span class="doccomment">/// Returns the parent directory of `path` formatted for a POSIX shell script, preserving `~`
-<a href=#71 id=71 data-nosnippet>71</a>/// prefixes as `"$HOME"` and resolving relative paths against `current_dir`.
-<a href=#72 id=72 data-nosnippet>72</a></span><span class="kw">pub fn </span>shell_escape_parent_path(
-<a href=#73 id=73 data-nosnippet>73</a>  path: <span class="kw-2">&amp;</span>str,
-<a href=#74 id=74 data-nosnippet>74</a>  current_dir: <span class="kw-2">&amp;</span>Path,
-<a href=#75 id=75 data-nosnippet>75</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;String&gt;, DotfilesError&gt; {
-<a href=#76 id=76 data-nosnippet>76</a>  <span class="kw">if </span>path == <span class="string">"~" </span>{
-<a href=#77 id=77 data-nosnippet>77</a>    <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#78 id=78 data-nosnippet>78</a>  }
-<a href=#79 id=79 data-nosnippet>79</a>  <span class="kw">if </span>path.starts_with(<span class="string">"~/"</span>) {
-<a href=#80 id=80 data-nosnippet>80</a>    <span class="kw">return </span>Path::new(path)
-<a href=#81 id=81 data-nosnippet>81</a>      .parent()
-<a href=#82 id=82 data-nosnippet>82</a>      .and_then(|parent| parent.to_str())
-<a href=#83 id=83 data-nosnippet>83</a>      .map(|parent_str| shell_escape_path(parent_str, current_dir))
-<a href=#84 id=84 data-nosnippet>84</a>      .transpose();
-<a href=#85 id=85 data-nosnippet>85</a>  }
-<a href=#86 id=86 data-nosnippet>86</a>  <span class="kw">let </span>abs_path = convert_path_to_absolute(<span class="kw-2">&amp;</span>PathBuf::from(path), <span class="prelude-val">Some</span>(current_dir))<span class="question-mark">?</span>;
-<a href=#87 id=87 data-nosnippet>87</a>  abs_path
-<a href=#88 id=88 data-nosnippet>88</a>    .parent()
-<a href=#89 id=89 data-nosnippet>89</a>    .map(|parent| {
-<a href=#90 id=90 data-nosnippet>90</a>      <span class="kw">let </span>parent_str = parent.to_str().ok_or_else(|| {
-<a href=#91 id=91 data-nosnippet>91</a>        DotfilesError::from(
-<a href=#92 id=92 data-nosnippet>92</a>          <span class="macro">format!</span>(<span class="string">"Path {:?} contains invalid UTF-8"</span>, parent),
-<a href=#93 id=93 data-nosnippet>93</a>          ErrorType::CoreError,
-<a href=#94 id=94 data-nosnippet>94</a>        )
-<a href=#95 id=95 data-nosnippet>95</a>      })<span class="question-mark">?</span>;
-<a href=#96 id=96 data-nosnippet>96</a>      <span class="prelude-val">Ok</span>(shell_escape(parent_str))
-<a href=#97 id=97 data-nosnippet>97</a>    })
-<a href=#98 id=98 data-nosnippet>98</a>    .transpose()
-<a href=#99 id=99 data-nosnippet>99</a>}
-<a href=#100 id=100 data-nosnippet>100</a>
-<a href=#101 id=101 data-nosnippet>101</a><span class="doccomment">/// Returns a POSIX shell function `is_running_in_ci` that checks all environment variables in
-<a href=#102 id=102 data-nosnippet>102</a>/// [`CI_ENV_VARS`].
-<a href=#103 id=103 data-nosnippet>103</a></span><span class="kw">pub fn </span>ci_check_shell_function() -&gt; String {
-<a href=#104 id=104 data-nosnippet>104</a>  <span class="kw">let </span>checks: Vec&lt;String&gt; = CI_ENV_VARS
-<a href=#105 id=105 data-nosnippet>105</a>    .iter()
-<a href=#106 id=106 data-nosnippet>106</a>    .map(|var| <span class="macro">format!</span>(<span class="string">"  [ -n \"${{{var}+x}}\" ]"</span>))
-<a href=#107 id=107 data-nosnippet>107</a>    .collect();
-<a href=#108 id=108 data-nosnippet>108</a>  <span class="macro">format!</span>(<span class="string">"is_running_in_ci() {{\n{}\n}}"</span>, checks.join(<span class="string">" || \\\n"</span>))
-<a href=#109 id=109 data-nosnippet>109</a>}
-<a href=#110 id=110 data-nosnippet>110</a>
-<a href=#111 id=111 data-nosnippet>111</a><span class="doccomment">/// Returns a POSIX shell function `resolve_symlink_target` that recursively resolves symlinks.
-<a href=#112 id=112 data-nosnippet>112</a></span><span class="kw">pub fn </span>resolve_symlink_target_shell_function() -&gt; String {
-<a href=#113 id=113 data-nosnippet>113</a>  [
-<a href=#114 id=114 data-nosnippet>114</a>    <span class="string">"resolve_symlink_target() {"</span>,
-<a href=#115 id=115 data-nosnippet>115</a>    <span class="string">"  _t=\"$1\""</span>,
-<a href=#116 id=116 data-nosnippet>116</a>    <span class="string">"  while [ -L \"$_t\" ]; do"</span>,
-<a href=#117 id=117 data-nosnippet>117</a>    <span class="string">"    _next=\"$(readlink \"$_t\")\""</span>,
-<a href=#118 id=118 data-nosnippet>118</a>    <span class="string">"    case \"$_next\" in"</span>,
-<a href=#119 id=119 data-nosnippet>119</a>    <span class="string">"      /*) _t=\"$_next\" ;;"</span>,
-<a href=#120 id=120 data-nosnippet>120</a>    <span class="string">"      *) _t=\"$(dirname \"$_t\")/$_next\" ;;"</span>,
-<a href=#121 id=121 data-nosnippet>121</a>    <span class="string">"    esac"</span>,
-<a href=#122 id=122 data-nosnippet>122</a>    <span class="string">"  done"</span>,
-<a href=#123 id=123 data-nosnippet>123</a>    <span class="string">"  printf '%s\\n' \"$_t\""</span>,
-<a href=#124 id=124 data-nosnippet>124</a>    <span class="string">"}"</span>,
-<a href=#125 id=125 data-nosnippet>125</a>  ]
-<a href=#126 id=126 data-nosnippet>126</a>  .join(<span class="string">"\n"</span>)
+<a href=#59 id=59 data-nosnippet>59</a>  shell_escape(path)
+<a href=#60 id=60 data-nosnippet>60</a>}
+<a href=#61 id=61 data-nosnippet>61</a>
+<a href=#62 id=62 data-nosnippet>62</a><span class="doccomment">/// Formats a path so that it resolves to an absolute path at runtime in a POSIX shell script,
+<a href=#63 id=63 data-nosnippet>63</a>/// without hardcoding any host-specific path prefix.
+<a href=#64 id=64 data-nosnippet>64</a>///
+<a href=#65 id=65 data-nosnippet>65</a>/// * `~` / `~/...` -&gt; `"$HOME"` / `"$HOME"/...`
+<a href=#66 id=66 data-nosnippet>66</a>/// * Relative paths -&gt; `"$PWD"` / `"$PWD"/...`
+<a href=#67 id=67 data-nosnippet>67</a>/// * Explicit absolute paths -&gt; escaped as-is
+<a href=#68 id=68 data-nosnippet>68</a></span><span class="kw">pub fn </span>shell_escape_runtime_absolute_path(path: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#69 id=69 data-nosnippet>69</a>  <span class="kw">if </span>path == <span class="string">"~" </span>{
+<a href=#70 id=70 data-nosnippet>70</a>    <span class="kw">return </span><span class="string">"\"$HOME\""</span>.to_owned();
+<a href=#71 id=71 data-nosnippet>71</a>  }
+<a href=#72 id=72 data-nosnippet>72</a>  <span class="kw">if let </span><span class="prelude-val">Some</span>(rest) = path.strip_prefix(<span class="string">"~/"</span>) {
+<a href=#73 id=73 data-nosnippet>73</a>    <span class="kw">if </span>rest.is_empty() {
+<a href=#74 id=74 data-nosnippet>74</a>      <span class="kw">return </span><span class="string">"\"$HOME\""</span>.to_owned();
+<a href=#75 id=75 data-nosnippet>75</a>    }
+<a href=#76 id=76 data-nosnippet>76</a>    <span class="kw">return </span><span class="macro">format!</span>(<span class="string">"\"$HOME\"/{}"</span>, shell_escape(rest));
+<a href=#77 id=77 data-nosnippet>77</a>  }
+<a href=#78 id=78 data-nosnippet>78</a>  <span class="kw">if </span>Path::new(path).is_absolute() {
+<a href=#79 id=79 data-nosnippet>79</a>    <span class="kw">return </span>shell_escape(path);
+<a href=#80 id=80 data-nosnippet>80</a>  }
+<a href=#81 id=81 data-nosnippet>81</a>  <span class="kw">let </span>trimmed = path.strip_prefix(<span class="string">"./"</span>).unwrap_or(path);
+<a href=#82 id=82 data-nosnippet>82</a>  <span class="kw">if </span>trimmed.is_empty() || trimmed == <span class="string">"." </span>{
+<a href=#83 id=83 data-nosnippet>83</a>    <span class="kw">return </span><span class="string">"\"$PWD\""</span>.to_owned();
+<a href=#84 id=84 data-nosnippet>84</a>  }
+<a href=#85 id=85 data-nosnippet>85</a>  <span class="macro">format!</span>(<span class="string">"\"$PWD\"/{}"</span>, shell_escape(trimmed))
+<a href=#86 id=86 data-nosnippet>86</a>}
+<a href=#87 id=87 data-nosnippet>87</a>
+<a href=#88 id=88 data-nosnippet>88</a><span class="doccomment">/// Returns the parent directory of `path` formatted relative to the current working directory for
+<a href=#89 id=89 data-nosnippet>89</a>/// a POSIX shell script, or `None` if no parent directory needs to be created (e.g., `~`, `/`, or
+<a href=#90 id=90 data-nosnippet>90</a>/// a single-component relative path in the current directory).
+<a href=#91 id=91 data-nosnippet>91</a></span><span class="kw">pub fn </span>shell_escape_relative_parent_path(path: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;String&gt; {
+<a href=#92 id=92 data-nosnippet>92</a>  <span class="kw">if </span>path == <span class="string">"~" </span>{
+<a href=#93 id=93 data-nosnippet>93</a>    <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#94 id=94 data-nosnippet>94</a>  }
+<a href=#95 id=95 data-nosnippet>95</a>  <span class="kw">if </span>path.starts_with(<span class="string">"~/"</span>) {
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="kw">return </span>Path::new(path)
+<a href=#97 id=97 data-nosnippet>97</a>      .parent()
+<a href=#98 id=98 data-nosnippet>98</a>      .and_then(|parent| parent.to_str())
+<a href=#99 id=99 data-nosnippet>99</a>      .map(shell_escape_relative_path);
+<a href=#100 id=100 data-nosnippet>100</a>  }
+<a href=#101 id=101 data-nosnippet>101</a>  <span class="kw">let </span>parent = Path::new(path).parent()<span class="question-mark">?</span>;
+<a href=#102 id=102 data-nosnippet>102</a>  <span class="kw">let </span>parent_str = parent.to_str()<span class="question-mark">?</span>;
+<a href=#103 id=103 data-nosnippet>103</a>  <span class="kw">if </span>parent_str.is_empty() || parent_str == <span class="string">"." </span>{
+<a href=#104 id=104 data-nosnippet>104</a>    <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#105 id=105 data-nosnippet>105</a>  }
+<a href=#106 id=106 data-nosnippet>106</a>  <span class="prelude-val">Some</span>(shell_escape(parent_str))
+<a href=#107 id=107 data-nosnippet>107</a>}
+<a href=#108 id=108 data-nosnippet>108</a>
+<a href=#109 id=109 data-nosnippet>109</a><span class="doccomment">/// Formats a `cd` command to change into `relative_dir`, using `--` if the path starts with `-`.
+<a href=#110 id=110 data-nosnippet>110</a></span><span class="kw">pub fn </span>shell_cd_command(relative_dir: <span class="kw-2">&amp;</span>str) -&gt; String {
+<a href=#111 id=111 data-nosnippet>111</a>  <span class="kw">let </span>escaped = shell_escape(relative_dir);
+<a href=#112 id=112 data-nosnippet>112</a>  <span class="kw">if </span>relative_dir.starts_with(<span class="string">'-'</span>) {
+<a href=#113 id=113 data-nosnippet>113</a>    <span class="macro">format!</span>(<span class="string">"cd -- {escaped}"</span>)
+<a href=#114 id=114 data-nosnippet>114</a>  } <span class="kw">else </span>{
+<a href=#115 id=115 data-nosnippet>115</a>    <span class="macro">format!</span>(<span class="string">"cd {escaped}"</span>)
+<a href=#116 id=116 data-nosnippet>116</a>  }
+<a href=#117 id=117 data-nosnippet>117</a>}
+<a href=#118 id=118 data-nosnippet>118</a>
+<a href=#119 id=119 data-nosnippet>119</a><span class="doccomment">/// Returns a POSIX shell function `is_running_in_ci` that checks all environment variables in
+<a href=#120 id=120 data-nosnippet>120</a>/// [`CI_ENV_VARS`].
+<a href=#121 id=121 data-nosnippet>121</a></span><span class="kw">pub fn </span>ci_check_shell_function() -&gt; String {
+<a href=#122 id=122 data-nosnippet>122</a>  <span class="kw">let </span>checks: Vec&lt;String&gt; = CI_ENV_VARS
+<a href=#123 id=123 data-nosnippet>123</a>    .iter()
+<a href=#124 id=124 data-nosnippet>124</a>    .map(|var| <span class="macro">format!</span>(<span class="string">"  [ -n \"${{{var}+x}}\" ]"</span>))
+<a href=#125 id=125 data-nosnippet>125</a>    .collect();
+<a href=#126 id=126 data-nosnippet>126</a>  <span class="macro">format!</span>(<span class="string">"is_running_in_ci() {{\n{}\n}}"</span>, checks.join(<span class="string">" || \\\n"</span>))
 <a href=#127 id=127 data-nosnippet>127</a>}
+<a href=#128 id=128 data-nosnippet>128</a>
+<a href=#129 id=129 data-nosnippet>129</a><span class="doccomment">/// Returns a POSIX shell function `resolve_symlink_target` that recursively resolves symlinks.
+<a href=#130 id=130 data-nosnippet>130</a></span><span class="kw">pub fn </span>resolve_symlink_target_shell_function() -&gt; String {
+<a href=#131 id=131 data-nosnippet>131</a>  [
+<a href=#132 id=132 data-nosnippet>132</a>    <span class="string">"resolve_symlink_target() {"</span>,
+<a href=#133 id=133 data-nosnippet>133</a>    <span class="string">"  _t=\"$1\""</span>,
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="string">"  while [ -L \"$_t\" ]; do"</span>,
+<a href=#135 id=135 data-nosnippet>135</a>    <span class="string">"    _next=\"$(readlink \"$_t\")\""</span>,
+<a href=#136 id=136 data-nosnippet>136</a>    <span class="string">"    case \"$_next\" in"</span>,
+<a href=#137 id=137 data-nosnippet>137</a>    <span class="string">"      /*) _t=\"$_next\" ;;"</span>,
+<a href=#138 id=138 data-nosnippet>138</a>    <span class="string">"      *) _t=\"$(dirname \"$_t\")/$_next\" ;;"</span>,
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="string">"    esac"</span>,
+<a href=#140 id=140 data-nosnippet>140</a>    <span class="string">"  done"</span>,
+<a href=#141 id=141 data-nosnippet>141</a>    <span class="string">"  printf '%s\\n' \"$_t\""</span>,
+<a href=#142 id=142 data-nosnippet>142</a>    <span class="string">"}"</span>,
+<a href=#143 id=143 data-nosnippet>143</a>  ]
+<a href=#144 id=144 data-nosnippet>144</a>  .join(<span class="string">"\n"</span>)
+<a href=#145 id=145 data-nosnippet>145</a>}
 </code></pre></div></section></main></body></html>

@@ -52,50 +52,63 @@
 <a href=#52 id=52 data-nosnippet>52</a>  </span>Trace,
 <a href=#53 id=53 data-nosnippet>53</a>}
 <a href=#54 id=54 data-nosnippet>54</a>
-<a href=#55 id=55 data-nosnippet>55</a><span class="comment">// Exception to this clippy since LogLevelFilter is in a crate I don't own.
-<a href=#56 id=56 data-nosnippet>56</a></span><span class="attr">#[allow(clippy::from_over_into)]
-<a href=#57 id=57 data-nosnippet>57</a></span><span class="kw">impl </span>Into&lt;LevelFilter&gt; <span class="kw">for </span>LogLevelFilter {
-<a href=#58 id=58 data-nosnippet>58</a>  <span class="kw">fn </span>into(<span class="self">self</span>) -&gt; LevelFilter {
-<a href=#59 id=59 data-nosnippet>59</a>    <span class="kw">match </span><span class="self">self </span>{
-<a href=#60 id=60 data-nosnippet>60</a>      LogLevelFilter::Off =&gt; LevelFilter::Off,
-<a href=#61 id=61 data-nosnippet>61</a>      LogLevelFilter::Error =&gt; LevelFilter::Error,
-<a href=#62 id=62 data-nosnippet>62</a>      LogLevelFilter::Warn =&gt; LevelFilter::Warn,
-<a href=#63 id=63 data-nosnippet>63</a>      LogLevelFilter::Info =&gt; LevelFilter::Info,
-<a href=#64 id=64 data-nosnippet>64</a>      LogLevelFilter::Debug =&gt; LevelFilter::Debug,
-<a href=#65 id=65 data-nosnippet>65</a>      LogLevelFilter::Trace =&gt; LevelFilter::Trace,
-<a href=#66 id=66 data-nosnippet>66</a>    }
-<a href=#67 id=67 data-nosnippet>67</a>  }
-<a href=#68 id=68 data-nosnippet>68</a>}
-<a href=#69 id=69 data-nosnippet>69</a>
-<a href=#70 id=70 data-nosnippet>70</a><span class="attr">#[derive(Subcommand)]
-<a href=#71 id=71 data-nosnippet>71</a></span><span class="kw">pub enum </span>Command {
-<a href=#72 id=72 data-nosnippet>72</a>  <span class="doccomment">/// Installs Homebrew on Mac or Linuxbrew on Linux, see &lt;http://brew.sh&gt;
-<a href=#73 id=73 data-nosnippet>73</a>  </span><span class="attr">#[cfg(any(target_os = <span class="string">"linux"</span>, target_os = <span class="string">"macos"</span>))]
-<a href=#74 id=74 data-nosnippet>74</a>  </span>InstallHomebrew,
-<a href=#75 id=75 data-nosnippet>75</a>  <span class="doccomment">/// Installs Oh My Zsh! and sets `zsh` as the shell, see &lt;https://ohmyz.sh/&gt;
-<a href=#76 id=76 data-nosnippet>76</a>  </span><span class="attr">#[cfg(unix)]
-<a href=#77 id=77 data-nosnippet>77</a>  </span>InstallOhMyZsh {
-<a href=#78 id=78 data-nosnippet>78</a>    <span class="doccomment">/// Skips running `chsh` to set `zsh` as the shell
-<a href=#79 id=79 data-nosnippet>79</a>    </span><span class="attr">#[arg(long = <span class="string">"skip-chsh"</span>, default_value_t = <span class="bool-val">false</span>)]
-<a href=#80 id=80 data-nosnippet>80</a>    </span>skip_chsh: bool,
-<a href=#81 id=81 data-nosnippet>81</a>  },
-<a href=#82 id=82 data-nosnippet>82</a>  <span class="doccomment">/// Applies the configuration in the file passed as argument.
-<a href=#83 id=83 data-nosnippet>83</a>  </span><span class="attr">#[command(arg_required_else_help = <span class="bool-val">true</span>)]
-<a href=#84 id=84 data-nosnippet>84</a>  </span>ApplyConfig {
-<a href=#85 id=85 data-nosnippet>85</a>    <span class="doccomment">/// Configuration file that describes what to do.
-<a href=#86 id=86 data-nosnippet>86</a>    </span>file: String,
-<a href=#87 id=87 data-nosnippet>87</a>    <span class="doccomment">/// Only parse the configuration, do not run it.
-<a href=#88 id=88 data-nosnippet>88</a>    </span><span class="attr">#[arg(short = <span class="string">'n'</span>, long = <span class="string">"dry-run"</span>, default_value_t = <span class="bool-val">false</span>)]
-<a href=#89 id=89 data-nosnippet>89</a>    </span>dry_run: bool,
-<a href=#90 id=90 data-nosnippet>90</a>  },
-<a href=#91 id=91 data-nosnippet>91</a>  <span class="doccomment">/// Generates a POSIX shell script with all commands required to apply the configuration.
-<a href=#92 id=92 data-nosnippet>92</a>  </span><span class="attr">#[command(arg_required_else_help = <span class="bool-val">true</span>)]
-<a href=#93 id=93 data-nosnippet>93</a>  </span>GenerateScript {
-<a href=#94 id=94 data-nosnippet>94</a>    <span class="doccomment">/// Configuration file that describes what to do.
-<a href=#95 id=95 data-nosnippet>95</a>    </span>file: String,
-<a href=#96 id=96 data-nosnippet>96</a>    <span class="doccomment">/// Optional output file path. Prints to stdout if omitted.
-<a href=#97 id=97 data-nosnippet>97</a>    </span><span class="attr">#[arg(short = <span class="string">'o'</span>, long = <span class="string">"output"</span>)]
-<a href=#98 id=98 data-nosnippet>98</a>    </span>output: <span class="prelude-ty">Option</span>&lt;String&gt;,
-<a href=#99 id=99 data-nosnippet>99</a>  },
-<a href=#100 id=100 data-nosnippet>100</a>}
+<a href=#55 id=55 data-nosnippet>55</a><span class="kw">impl </span>LogLevelFilter {
+<a href=#56 id=56 data-nosnippet>56</a>  <span class="kw">pub fn </span>as_cli_str(<span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str {
+<a href=#57 id=57 data-nosnippet>57</a>    <span class="kw">match </span><span class="self">self </span>{
+<a href=#58 id=58 data-nosnippet>58</a>      LogLevelFilter::Off =&gt; <span class="string">"off"</span>,
+<a href=#59 id=59 data-nosnippet>59</a>      LogLevelFilter::Error =&gt; <span class="string">"error"</span>,
+<a href=#60 id=60 data-nosnippet>60</a>      LogLevelFilter::Warn =&gt; <span class="string">"warn"</span>,
+<a href=#61 id=61 data-nosnippet>61</a>      LogLevelFilter::Info =&gt; <span class="string">"info"</span>,
+<a href=#62 id=62 data-nosnippet>62</a>      LogLevelFilter::Debug =&gt; <span class="string">"debug"</span>,
+<a href=#63 id=63 data-nosnippet>63</a>      LogLevelFilter::Trace =&gt; <span class="string">"trace"</span>,
+<a href=#64 id=64 data-nosnippet>64</a>    }
+<a href=#65 id=65 data-nosnippet>65</a>  }
+<a href=#66 id=66 data-nosnippet>66</a>}
+<a href=#67 id=67 data-nosnippet>67</a>
+<a href=#68 id=68 data-nosnippet>68</a><span class="comment">// Exception to this clippy since LogLevelFilter is in a crate I don't own.
+<a href=#69 id=69 data-nosnippet>69</a></span><span class="attr">#[allow(clippy::from_over_into)]
+<a href=#70 id=70 data-nosnippet>70</a></span><span class="kw">impl </span>Into&lt;LevelFilter&gt; <span class="kw">for </span>LogLevelFilter {
+<a href=#71 id=71 data-nosnippet>71</a>  <span class="kw">fn </span>into(<span class="self">self</span>) -&gt; LevelFilter {
+<a href=#72 id=72 data-nosnippet>72</a>    <span class="kw">match </span><span class="self">self </span>{
+<a href=#73 id=73 data-nosnippet>73</a>      LogLevelFilter::Off =&gt; LevelFilter::Off,
+<a href=#74 id=74 data-nosnippet>74</a>      LogLevelFilter::Error =&gt; LevelFilter::Error,
+<a href=#75 id=75 data-nosnippet>75</a>      LogLevelFilter::Warn =&gt; LevelFilter::Warn,
+<a href=#76 id=76 data-nosnippet>76</a>      LogLevelFilter::Info =&gt; LevelFilter::Info,
+<a href=#77 id=77 data-nosnippet>77</a>      LogLevelFilter::Debug =&gt; LevelFilter::Debug,
+<a href=#78 id=78 data-nosnippet>78</a>      LogLevelFilter::Trace =&gt; LevelFilter::Trace,
+<a href=#79 id=79 data-nosnippet>79</a>    }
+<a href=#80 id=80 data-nosnippet>80</a>  }
+<a href=#81 id=81 data-nosnippet>81</a>}
+<a href=#82 id=82 data-nosnippet>82</a>
+<a href=#83 id=83 data-nosnippet>83</a><span class="attr">#[derive(Subcommand)]
+<a href=#84 id=84 data-nosnippet>84</a></span><span class="kw">pub enum </span>Command {
+<a href=#85 id=85 data-nosnippet>85</a>  <span class="doccomment">/// Installs Homebrew on Mac or Linuxbrew on Linux, see &lt;http://brew.sh&gt;
+<a href=#86 id=86 data-nosnippet>86</a>  </span><span class="attr">#[cfg(any(target_os = <span class="string">"linux"</span>, target_os = <span class="string">"macos"</span>))]
+<a href=#87 id=87 data-nosnippet>87</a>  </span>InstallHomebrew,
+<a href=#88 id=88 data-nosnippet>88</a>  <span class="doccomment">/// Installs Oh My Zsh! and sets `zsh` as the shell, see &lt;https://ohmyz.sh/&gt;
+<a href=#89 id=89 data-nosnippet>89</a>  </span><span class="attr">#[cfg(unix)]
+<a href=#90 id=90 data-nosnippet>90</a>  </span>InstallOhMyZsh {
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="doccomment">/// Skips running `chsh` to set `zsh` as the shell
+<a href=#92 id=92 data-nosnippet>92</a>    </span><span class="attr">#[arg(long = <span class="string">"skip-chsh"</span>, default_value_t = <span class="bool-val">false</span>)]
+<a href=#93 id=93 data-nosnippet>93</a>    </span>skip_chsh: bool,
+<a href=#94 id=94 data-nosnippet>94</a>  },
+<a href=#95 id=95 data-nosnippet>95</a>  <span class="doccomment">/// Applies the configuration in the file passed as argument.
+<a href=#96 id=96 data-nosnippet>96</a>  </span><span class="attr">#[command(arg_required_else_help = <span class="bool-val">true</span>)]
+<a href=#97 id=97 data-nosnippet>97</a>  </span>ApplyConfig {
+<a href=#98 id=98 data-nosnippet>98</a>    <span class="doccomment">/// Configuration file that describes what to do.
+<a href=#99 id=99 data-nosnippet>99</a>    </span>file: String,
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="doccomment">/// Only parse the configuration, do not run it.
+<a href=#101 id=101 data-nosnippet>101</a>    </span><span class="attr">#[arg(short = <span class="string">'n'</span>, long = <span class="string">"dry-run"</span>, default_value_t = <span class="bool-val">false</span>)]
+<a href=#102 id=102 data-nosnippet>102</a>    </span>dry_run: bool,
+<a href=#103 id=103 data-nosnippet>103</a>  },
+<a href=#104 id=104 data-nosnippet>104</a>  <span class="doccomment">/// Generates a zsh script with all commands required to apply the configuration.
+<a href=#105 id=105 data-nosnippet>105</a>  </span><span class="attr">#[command(arg_required_else_help = <span class="bool-val">true</span>)]
+<a href=#106 id=106 data-nosnippet>106</a>  </span>GenerateScript {
+<a href=#107 id=107 data-nosnippet>107</a>    <span class="doccomment">/// Configuration file that describes what to do.
+<a href=#108 id=108 data-nosnippet>108</a>    </span>file: String,
+<a href=#109 id=109 data-nosnippet>109</a>    <span class="doccomment">/// Optional output file path. Prints to stdout if omitted.
+<a href=#110 id=110 data-nosnippet>110</a>    </span><span class="attr">#[arg(short = <span class="string">'o'</span>, long = <span class="string">"output"</span>)]
+<a href=#111 id=111 data-nosnippet>111</a>    </span>output: <span class="prelude-ty">Option</span>&lt;String&gt;,
+<a href=#112 id=112 data-nosnippet>112</a>  },
+<a href=#113 id=113 data-nosnippet>113</a>}
 </code></pre></div></section></main></body></html>

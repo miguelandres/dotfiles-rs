@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["convert_path_to_absolute","process_home_dir_in_path"]};
+window.SIDEBAR_ITEMS = {"fn":["convert_path_to_absolute","normalize_path","process_home_dir_in_path","relative_path"]};
