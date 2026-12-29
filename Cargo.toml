@@ -1,10 +1,13 @@
 [workspace]
-
 members = [
   "dotfiles",
   "dotfiles_core",
   "dotfiles_actions",
   "dotfiles_processor",
 ]
+resolver = "3"
 
-resolver = "2"
+[workspace.package]
+version = "2.0.0"
+authors = ["Miguel Barreto <miguelandres@users.noreply.github.com>"]
+edition = "2024"

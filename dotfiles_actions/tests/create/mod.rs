@@ -33,8 +33,11 @@ use crate::utils::{check_action_fail, read_test_yaml, setup_fs};
 fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs)?;
-  env::set_var("DOTFILES_TESTING_ENV_VAR", "true");
-  env::set_var("TESTING_ONLY_FAKE_CI", "true");
+  // SAFETY: Test-only environment variable toggling.
+  unsafe {
+    env::set_var("DOTFILES_TESTING_ENV_VAR", "true");
+    env::set_var("TESTING_ONLY_FAKE_CI", "true");
+  }
   let action = FakeCreateAction::new(
     fs.clone(),
     true,
@@ -45,15 +48,21 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
   action.check_conditions_and_execute()?;
   assert!(!fs.is_dir("/home/user/target"));
 
-  env::remove_var("TESTING_ONLY_FAKE_CI");
+  // SAFETY: Test-only environment variable toggling.
+  unsafe {
+    env::remove_var("TESTING_ONLY_FAKE_CI");
+  }
   action.check_conditions_and_execute()?;
   assert!(fs.is_dir("/home/user/target"));
-  env::remove_var("DOTFILES_TESTING_ENV_VAR");
+  // SAFETY: Test-only environment variable toggling.
+  unsafe {
+    env::remove_var("DOTFILES_TESTING_ENV_VAR");
+  }
   Ok(())
 }
 
 #[test]
-fn create_dir_fails_on_nonexistent_path() -> Result<(), DotfilesError> {
+fn create_dir_fails_on_nonexistent_path() {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   let action = FakeCreateAction::new(
@@ -69,7 +78,7 @@ fn create_dir_fails_on_nonexistent_path() -> Result<(), DotfilesError> {
       "Could create directory in nonexistent path, {}",
       action.directory()
     ),
-  )
+  );
 }
 
 #[test]
@@ -117,7 +126,8 @@ fn create_dir_fails_on_readonly_dir() -> Result<(), DotfilesError> {
       "Could create directory in readonly path {}",
       action.directory()
     ),
-  )
+  );
+  Ok(())
 }
 
 #[test]
@@ -165,7 +175,8 @@ fn force_create_dir_fails_on_readonly_dir() -> Result<(), DotfilesError> {
       "Could create directory in readonly path {}",
       action.directory()
     ),
-  )
+  );
+  Ok(())
 }
 
 #[test]

@@ -101,8 +101,6 @@ pub enum ErrorType {
   },
   /// A core logic error for Dotfiles-rs
   CoreError,
-  /// An error only for testing, the action that should fail actually succeeds!
-  TestingErrorActionSucceedsWhenItShouldFail,
 }
 
 impl Display for ErrorType {
@@ -125,8 +123,6 @@ impl Display for ErrorType {
           expected: _,
         } => "UnexpectedYamlTypeError",
         ErrorType::CoreError => "CoreError",
-        ErrorType::TestingErrorActionSucceedsWhenItShouldFail =>
-          "TestingErrorActionSucceedsWhenItShouldFail",
       }
     )
   }

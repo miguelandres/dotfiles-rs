@@ -1,8 +1,8 @@
 [package]
 name = "dotfiles_processor"
-version = "2.0.0"
-authors = ["Miguel Barreto <miguelandres@users.noreply.github.com>"]
-edition = "2018"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
 
 [dependencies]
 clap = { version = "4.0.13", features = ["derive"] }

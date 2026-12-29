@@ -24,9 +24,9 @@
 use std::path::Path;
 
 use dotfiles_core::action::SKIP_IN_CI_SETTING;
-use dotfiles_core::error::{execution_error, DotfilesError, ErrorType};
+use dotfiles_core::error::{DotfilesError, ErrorType, execution_error};
 use dotfiles_core::shell::shell_escape;
-use dotfiles_core::{yaml_util, Action};
+use dotfiles_core::{Action, yaml_util};
 use getset::{CopyGetters, Getters};
 use strict_yaml_rust::StrictYaml;
 use subprocess::Exec;

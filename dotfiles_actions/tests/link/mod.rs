@@ -23,8 +23,8 @@
 
 use crate::utils::{check_action_fail, read_test_yaml, setup_fs};
 use dotfiles_actions::link::{FakeLinkAction, LinkDefaults};
-use dotfiles_core::error::DotfilesError;
 use dotfiles_core::Action;
+use dotfiles_core::error::DotfilesError;
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
 use filesystem::UnixFileSystem;
@@ -42,8 +42,11 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
     skip_in_ci: true,
     ..Default::default()
   };
-  env::set_var("DOTFILES_TESTING_ENV_VAR", "true");
-  env::set_var("TESTING_ONLY_FAKE_CI", "true");
+  // SAFETY: Test-only environment variable toggling.
+  unsafe {
+    env::set_var("DOTFILES_TESTING_ENV_VAR", "true");
+    env::set_var("TESTING_ONLY_FAKE_CI", "true");
+  }
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
@@ -54,13 +57,19 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
   action.check_conditions_and_execute()?;
   assert!(fs.get_symlink_src("/home/user/path").is_err());
 
-  env::remove_var("TESTING_ONLY_FAKE_CI");
+  // SAFETY: Test-only environment variable toggling.
+  unsafe {
+    env::remove_var("TESTING_ONLY_FAKE_CI");
+  }
   action.check_conditions_and_execute()?;
   assert_eq!(
     PathBuf::from("/home/user/target"),
     fs.get_symlink_src("/home/user/path").unwrap()
   );
-  env::remove_var("DOTFILES_TESTING_ENV_VAR");
+  // SAFETY: Test-only environment variable toggling.
+  unsafe {
+    env::remove_var("DOTFILES_TESTING_ENV_VAR");
+  }
   Ok(())
 }
 
@@ -90,7 +99,10 @@ fn convert_to_absolute() -> Result<(), DotfilesError> {
 fn handles_tildes() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs)?;
-  env::set_var("HOME", "/home/user");
+  // SAFETY: Test-only environment variable override.
+  unsafe {
+    env::set_var("HOME", "/home/user");
+  }
   fs.create_dir("/home/user/target").unwrap();
 
   let action = FakeLinkAction::new(
@@ -109,7 +121,7 @@ fn handles_tildes() -> Result<(), DotfilesError> {
 }
 
 #[test]
-fn link_fails_on_nonexistent_path() -> Result<(), DotfilesError> {
+fn link_fails_on_nonexistent_path() {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/target").unwrap();
@@ -127,7 +139,7 @@ fn link_fails_on_nonexistent_path() -> Result<(), DotfilesError> {
       action.path(),
       action.target()
     ),
-  )
+  );
 }
 
 #[test]
@@ -150,7 +162,7 @@ fn link_succeeds_on_nonexistent_path_with_create_parent_dirs() -> Result<(), Dot
 }
 
 #[test]
-fn link_fails_on_readonly_dir() -> Result<(), DotfilesError> {
+fn link_fails_on_readonly_dir() {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/readonly").unwrap();
@@ -168,11 +180,11 @@ fn link_fails_on_readonly_dir() -> Result<(), DotfilesError> {
       "Could create {}, this shouldn't happen since it's in a readonly dir",
       action.path(),
     ),
-  )
+  );
 }
 
 #[test]
-fn link_fails_on_nonexistent_target() -> Result<(), DotfilesError> {
+fn link_fails_on_nonexistent_target() {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   let action = FakeLinkAction::new(
@@ -189,7 +201,7 @@ fn link_fails_on_nonexistent_target() -> Result<(), DotfilesError> {
       action.path(),
       action.target()
     ),
-  )
+  );
 }
 
 #[test]
@@ -212,7 +224,7 @@ fn link_succeeds_on_nonexistent_target_if_ignoring_missing_target() -> Result<()
 }
 
 #[test]
-fn link_fails_on_existing_link() -> Result<(), DotfilesError> {
+fn link_fails_on_existing_link() {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/target").unwrap();
@@ -234,7 +246,7 @@ fn link_fails_on_existing_link() -> Result<(), DotfilesError> {
       action.path(),
       fs.get_symlink_src(action.path()).unwrap().to_str().unwrap()
     ),
-  )
+  );
 }
 
 #[test]
@@ -259,7 +271,7 @@ fn link_succeeds_on_existing_link_with_relink() -> Result<(), DotfilesError> {
 }
 
 #[test]
-fn link_fails_on_existing_file_with_relink() -> Result<(), DotfilesError> {
+fn link_fails_on_existing_file_with_relink() {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/target").unwrap();
@@ -284,11 +296,11 @@ fn link_fails_on_existing_file_with_relink() -> Result<(), DotfilesError> {
       action.target(),
       action.path(),
     ),
-  )
+  );
 }
 
 #[test]
-fn link_fails_on_existing_dir_with_relink() -> Result<(), DotfilesError> {
+fn link_fails_on_existing_dir_with_relink() {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/target").unwrap();
@@ -313,7 +325,7 @@ fn link_fails_on_existing_dir_with_relink() -> Result<(), DotfilesError> {
       action.target(),
       action.path(),
     ),
-  )
+  );
 }
 
 #[test]

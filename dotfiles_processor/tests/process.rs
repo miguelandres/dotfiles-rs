@@ -44,8 +44,8 @@ fn unique_temp_dir(prefix: &str) -> PathBuf {
 
 #[cfg(unix)]
 #[test]
-fn generate_script_end_to_end_portable_across_relocation_and_subconfigs(
-) -> Result<(), DotfilesError> {
+fn generate_script_end_to_end_portable_across_relocation_and_subconfigs()
+-> Result<(), DotfilesError> {
   let tmp = unique_temp_dir("dotfiles_gen_script");
   let scripts_dir = tmp.join("scripts");
   let sub_a_dir = tmp.join("sub_a");

@@ -31,10 +31,10 @@ use dotfiles_actions::filesystem::OsFileSystem;
 #[cfg(unix)]
 use dotfiles_actions::link::{LinkDefaults, NativeLinkAction};
 
+use dotfiles_core::Action;
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::path::relative_path;
 use dotfiles_core::yaml_util::{map_yaml_array, process_yaml_hash_until_first_err};
-use dotfiles_core::Action;
 use strict_yaml_rust::StrictYaml;
 
 use crate::context::{Context, ScriptBuilder};

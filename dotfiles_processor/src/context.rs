@@ -26,7 +26,7 @@ use std::{
 };
 
 use dotfiles_core::{
-  error::{process_until_first_err, DotfilesError, ErrorType},
+  error::{DotfilesError, ErrorType, process_until_first_err},
   path::{convert_path_to_absolute, normalize_path, relative_path},
   shell::{
     ci_check_shell_function, resolve_symlink_target_shell_function, shell_cd_command, shell_escape,

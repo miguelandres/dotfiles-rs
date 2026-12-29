@@ -22,15 +22,13 @@
 //! This module contains the [CreateAction] that creates a new directory
 //! when executed
 
-extern crate strict_yaml_rust;
-
 use derivative::Derivative;
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::path::process_home_dir_in_path;
 use dotfiles_core::shell::shell_escape_relative_path;
 use dotfiles_core::yaml_util;
-use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
+use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
 use filesystem::OsFileSystem;

@@ -31,7 +31,7 @@ use dotfiles_core::shell::{
   shell_escape_relative_parent_path, shell_escape_relative_path, shell_escape_runtime_absolute_path,
 };
 use dotfiles_core::yaml_util;
-use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
+use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
 use filesystem::OsFileSystem;
@@ -219,17 +219,29 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
         if !fs.is_dir(path.parent().unwrap()) && action.create_parent_dirs() {
           fs.create_dir_all(path.parent().unwrap())?
         }
-        match (path_exists, action.force(), fs.is_dir(&path), path_is_symlink, action.relink()) {
-                        (true, true, true, _, _ ) =>fs.remove_dir_all(&path)?, // path exists, force, is_dir
-                        (true, true, false, _, _ ) =>fs.remove_file(&path)?, // path exists, force, is_file
-                        (true, false, _, true, true ) =>fs.remove_file(&path)?, // path exists, no force, is_symlink, relink
-                        (true, false, _, true, false) =>
-                            // path exists, no force, is symlink, no relink
-                            return Err(io::Error::new(
-                                ErrorKind::AlreadyExists,
-                                format!("{:?} already exists. Use `force` to delete a file/directory or `relink` to recreate a symlink", path))),
-                        _ => ()
-                    }
+        match (
+          path_exists,
+          action.force(),
+          fs.is_dir(&path),
+          path_is_symlink,
+          action.relink(),
+        ) {
+          (true, true, true, _, _) => fs.remove_dir_all(&path)?, // path exists, force, is_dir
+          (true, true, false, _, _) => fs.remove_file(&path)?,   // path exists, force, is_file
+          (true, false, _, true, true) => fs.remove_file(&path)?, // path exists, no force, is_symlink, relink
+          (true, false, _, true, false) =>
+          // path exists, no force, is symlink, no relink
+          {
+            return Err(io::Error::new(
+              ErrorKind::AlreadyExists,
+              format!(
+                "{:?} already exists. Use `force` to delete a file/directory or `relink` to recreate a symlink",
+                path
+              ),
+            ));
+          }
+          _ => (),
+        }
         fs.symlink(&target, &path)
       } else {
         Err(io::Error::new(
@@ -288,10 +300,10 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
       ));
     }
 
-    if self.create_parent_dirs() {
-      if let Some(parent) = shell_escape_relative_parent_path(self.path()) {
-        commands.push(format!("mkdir -p {parent}"));
-      }
+    if self.create_parent_dirs()
+      && let Some(parent) = shell_escape_relative_parent_path(self.path())
+    {
+      commands.push(format!("mkdir -p {parent}"));
     }
 
     if self.force() {
@@ -379,16 +391,16 @@ fn parse_shortened_action<F: FileSystem + UnixFileSystem>(
   yaml: &StrictYaml,
   current_dir: &Path,
 ) -> Result<LinkAction<F>, DotfilesError> {
-  if let StrictYaml::Hash(hash) = yaml {
-    if let Some((StrictYaml::String(path), StrictYaml::String(target))) = hash.front() {
-      return Ok(LinkAction::new(
-        fs,
-        path.clone(),
-        target.clone(),
-        *defaults,
-        current_dir.to_owned(),
-      ));
-    }
+  if let StrictYaml::Hash(hash) = yaml
+    && let Some((StrictYaml::String(path), StrictYaml::String(target))) = hash.front()
+  {
+    return Ok(LinkAction::new(
+      fs,
+      path.clone(),
+      target.clone(),
+      *defaults,
+      current_dir.to_owned(),
+    ));
   }
   Err(DotfilesError::from_wrong_yaml(
     "StrictYaml passed to configure a short Link action is not a hash of string to string, cant parse"

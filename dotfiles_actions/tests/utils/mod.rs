@@ -22,7 +22,6 @@
 
 use dotfiles_core::action::Action;
 use dotfiles_core::error::DotfilesError;
-use dotfiles_core::error::ErrorType;
 use dotfiles_core::yaml_util::read_yaml_file;
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
@@ -31,18 +30,8 @@ use std::path::PathBuf;
 use std::str::FromStr;
 use strict_yaml_rust::StrictYaml;
 
-pub fn check_action_fail<A: Action>(
-  action: &A,
-  error_message: String,
-) -> Result<(), DotfilesError> {
-  if let Ok(()) = action.execute() {
-    Err(DotfilesError::from(
-      error_message,
-      ErrorType::TestingErrorActionSucceedsWhenItShouldFail,
-    ))
-  } else {
-    Ok(())
-  }
+pub fn check_action_fail<A: Action>(action: &A, error_message: String) {
+  assert!(action.execute().is_err(), "{error_message}");
 }
 
 /// Reads a yaml file from test resources.

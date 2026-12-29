@@ -59,15 +59,15 @@ pub fn convert_path_to_absolute(
 /// Checks for ~ and replaces it with a home directory if necessary.
 pub fn process_home_dir_in_path(value: &Path) -> PathBuf {
   #[cfg(unix)]
-  if let Some(Component::Normal(component)) = value.components().next() {
-    if component == "~" {
-      // Starts with ~/, should be replaced by home directory
-      let mut new_path = home_dir().unwrap();
-      let rest_of_path: PathBuf = value.components().skip(1).collect();
-      new_path.push(rest_of_path);
+  if let Some(Component::Normal(component)) = value.components().next()
+    && component == "~"
+  {
+    // Starts with ~/, should be replaced by home directory
+    let mut new_path = home_dir().unwrap();
+    let rest_of_path: PathBuf = value.components().skip(1).collect();
+    new_path.push(rest_of_path);
 
-      return new_path;
-    }
+    return new_path;
   }
   value.to_owned()
 }

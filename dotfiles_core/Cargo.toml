@@ -1,8 +1,8 @@
 [package]
 name = "dotfiles_core"
-version = "2.0.0"
-authors = ["Miguel Barreto <miguelandres@users.noreply.github.com>"]
-edition = "2018"
+version.workspace = true
+authors.workspace = true
+edition.workspace = true
 
 [dependencies]
 getset = "0.1.2"

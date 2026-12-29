@@ -24,7 +24,7 @@
 use std::io::Result as IoResult;
 use subprocess::{Exec, ExitStatus};
 
-use crate::error::{execution_error, process_until_first_err, DotfilesError};
+use crate::error::{DotfilesError, execution_error, process_until_first_err};
 
 /// Executes the `cmd` and waits for it to finish.
 ///

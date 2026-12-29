@@ -28,12 +28,16 @@ use strict_yaml_rust::{StrictYaml, StrictYamlLoader};
 fn parse_boolean_succeeds_and_rejects_invalid_values() -> Result<(), DotfilesError> {
   assert!(parse_as_boolean(&StrictYaml::String("true".into()))?);
   assert!(!parse_as_boolean(&StrictYaml::String("false".into()))?);
-  assert!(parse_as_boolean(&StrictYaml::String("not_a_bool".into()))
-    .unwrap_err()
-    .is_wrong_yaml());
-  assert!(parse_as_boolean(&StrictYaml::Array(vec![]))
-    .unwrap_err()
-    .is_wrong_yaml());
+  assert!(
+    parse_as_boolean(&StrictYaml::String("not_a_bool".into()))
+      .unwrap_err()
+      .is_wrong_yaml()
+  );
+  assert!(
+    parse_as_boolean(&StrictYaml::Array(vec![]))
+      .unwrap_err()
+      .is_wrong_yaml()
+  );
   Ok(())
 }
 
@@ -43,9 +47,11 @@ fn parse_string_succeeds_and_rejects_non_string() -> Result<(), DotfilesError> {
     parse_as_string(&StrictYaml::String("hello".into()))?,
     "hello"
   );
-  assert!(parse_as_string(&StrictYaml::Array(vec![]))
-    .unwrap_err()
-    .is_wrong_yaml());
+  assert!(
+    parse_as_string(&StrictYaml::Array(vec![]))
+      .unwrap_err()
+      .is_wrong_yaml()
+  );
   Ok(())
 }
 
@@ -68,12 +74,16 @@ not_scalar:
     Some(true)
   );
   assert_eq!(get_optional_boolean_from_yaml_hash("missing", hash)?, None);
-  assert!(get_optional_boolean_from_yaml_hash("invalid", hash)
-    .unwrap_err()
-    .is_wrong_yaml());
-  assert!(get_optional_boolean_from_yaml_hash("not_scalar", hash)
-    .unwrap_err()
-    .is_wrong_yaml());
+  assert!(
+    get_optional_boolean_from_yaml_hash("invalid", hash)
+      .unwrap_err()
+      .is_wrong_yaml()
+  );
+  assert!(
+    get_optional_boolean_from_yaml_hash("not_scalar", hash)
+      .unwrap_err()
+      .is_wrong_yaml()
+  );
   assert!(
     get_optional_boolean_from_yaml_hash("valid", &StrictYaml::String("x".into()))
       .unwrap_err()
@@ -100,8 +110,10 @@ not_scalar:
     Some("hello".to_owned())
   );
   assert_eq!(get_optional_string_from_yaml_hash("missing", hash)?, None);
-  assert!(get_optional_string_from_yaml_hash("not_scalar", hash)
-    .unwrap_err()
-    .is_wrong_yaml());
+  assert!(
+    get_optional_string_from_yaml_hash("not_scalar", hash)
+      .unwrap_err()
+      .is_wrong_yaml()
+  );
   Ok(())
 }

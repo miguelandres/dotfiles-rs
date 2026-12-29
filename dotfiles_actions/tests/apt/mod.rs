@@ -25,7 +25,7 @@ use std::path::PathBuf;
 use crate::utils::read_test_yaml;
 
 use dotfiles_actions::apt::AptDefaults;
-use dotfiles_core::{error::DotfilesError, Action};
+use dotfiles_core::{Action, error::DotfilesError};
 
 #[test]
 fn apt_action_parsed() -> Result<(), DotfilesError> {

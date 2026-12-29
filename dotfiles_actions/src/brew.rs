@@ -31,7 +31,7 @@ use dotfiles_core::yaml_util::{
   get_optional_boolean_from_yaml_hash, get_optional_string_array_from_yaml_hash, parse_as_boolean,
   process_yaml_hash_until_first_err,
 };
-use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
+use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::{CopyGetters, Getters};
 #[cfg(target_os = "macos")]
 use std::fmt::Display;

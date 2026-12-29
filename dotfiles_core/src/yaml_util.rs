@@ -23,7 +23,7 @@
 
 use std::{path::Path, str::FromStr};
 
-use crate::error::{fold_until_first_err, DotfilesError, ErrorType};
+use crate::error::{DotfilesError, ErrorType, fold_until_first_err};
 use strict_yaml_rust::{StrictYaml, StrictYamlLoader};
 
 /// Executes `process_function` on each entry in a string-keyed YAML hash, stopping at the first

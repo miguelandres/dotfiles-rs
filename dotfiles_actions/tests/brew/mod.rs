@@ -26,8 +26,8 @@ use crate::utils::read_test_yaml;
 
 use dotfiles_actions::brew::BrewDefaults;
 #[cfg(target_os = "macos")]
-use dotfiles_actions::brew::{mas_install_command, MacAppStoreItem};
-use dotfiles_core::{error::DotfilesError, Action};
+use dotfiles_actions::brew::{MacAppStoreItem, mas_install_command};
+use dotfiles_core::{Action, error::DotfilesError};
 
 #[test]
 fn brew_action_force_casks_parsed() -> Result<(), DotfilesError> {
