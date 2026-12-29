@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["action"]};
+window.SIDEBAR_ITEMS = {"struct":["OhMyZshInstallAction"]};

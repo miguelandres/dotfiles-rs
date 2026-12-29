@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"trait":["InstallCommand"]};
+window.SIDEBAR_ITEMS = {"struct":["InstallCommand"]};
