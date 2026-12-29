@@ -1,2 +1,2 @@
-createSrcSidebar('[["dotfiles",["",[],["main.rs"]]],["dotfiles_actions",["",[],["apt.rs","brew.rs","create.rs","exec.rs","homebrew_install.rs","install_command.rs","lib.rs","link.rs","ohmyzsh_install.rs"]]],["dotfiles_core",["",[],["action.rs","error.rs","exec_wrapper.rs","lib.rs","path.rs","settings.rs","shell.rs","yaml_util.rs"]]],["dotfiles_processor",["",[],["context.rs","flags.rs","lib.rs","process.rs","step.rs"]]]]');
-//{"start":19,"fragment_lengths":[32,155,128,89]}
+createSrcSidebar('[["dotfiles",["",[],["main.rs"]]],["dotfiles_actions",["",[],["apt.rs","brew.rs","create.rs","exec.rs","homebrew_install.rs","install_command.rs","lib.rs","link.rs","ohmyzsh_install.rs"]]],["dotfiles_core",["",[],["action.rs","error.rs","exec_wrapper.rs","lib.rs","path.rs","shell.rs","yaml_util.rs"]]],["dotfiles_processor",["",[],["context.rs","flags.rs","lib.rs","process.rs","step.rs"]]]]');
+//{"start":19,"fragment_lengths":[32,155,114,89]}

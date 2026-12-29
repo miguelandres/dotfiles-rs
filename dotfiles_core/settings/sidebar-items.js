@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["Setting"],"fn":["initialize_settings_object","parse_setting"],"type":["Settings"]};

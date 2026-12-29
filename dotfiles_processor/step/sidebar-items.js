@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["Step"]};
+window.SIDEBAR_ITEMS = {"enum":["Step"],"struct":["ContextDefaults"]};
