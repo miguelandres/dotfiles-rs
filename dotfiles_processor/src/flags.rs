@@ -19,7 +19,7 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{ArgAction, Parser, Subcommand, ValueEnum};
 use log::LevelFilter;
 
 #[derive(Parser)]
@@ -32,11 +32,54 @@ use log::LevelFilter;
 pub struct FlagData {
   #[command(subcommand)]
   pub command: Command,
-  #[arg(value_enum, long, default_value_t = LogLevelFilter::Info)]
-  pub log_level_filter: LogLevelFilter,
+  /// Sets the logging verbosity level explicitly (default: info).
+  #[arg(
+    value_enum,
+    short = 'l',
+    long,
+    alias = "log-level",
+    global = true,
+    conflicts_with_all = ["verbose", "quiet"]
+  )]
+  pub log_level_filter: Option<LogLevelFilter>,
+  /// Increases log verbosity (-v for debug, -vv for trace).
+  #[arg(
+    short = 'v',
+    long = "verbose",
+    action = ArgAction::Count,
+    global = true,
+    conflicts_with_all = ["log_level_filter", "quiet"]
+  )]
+  pub verbose: u8,
+  /// Suppresses informational and warning logs, showing only errors.
+  #[arg(
+    short = 'q',
+    long = "quiet",
+    global = true,
+    conflicts_with_all = ["log_level_filter", "verbose"]
+  )]
+  pub quiet: bool,
 }
 
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
+impl FlagData {
+  /// Returns the effective log level derived from `--log-level-filter`, `-v`/`--verbose`, and
+  /// `-q`/`--quiet` (defaulting to [`LogLevelFilter::Info`]).
+  pub fn effective_log_level(&self) -> LogLevelFilter {
+    if let Some(level) = self.log_level_filter {
+      return level;
+    }
+    if self.quiet {
+      return LogLevelFilter::Error;
+    }
+    match self.verbose {
+      0 => LogLevelFilter::Info,
+      1 => LogLevelFilter::Debug,
+      _ => LogLevelFilter::Trace,
+    }
+  }
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
 pub enum LogLevelFilter {
   /// A level lower than all log levels.
   Off,
@@ -65,11 +108,9 @@ impl LogLevelFilter {
   }
 }
 
-// Exception to this clippy since LogLevelFilter is in a crate I don't own.
-#[allow(clippy::from_over_into)]
-impl Into<LevelFilter> for LogLevelFilter {
-  fn into(self) -> LevelFilter {
-    match self {
+impl From<LogLevelFilter> for LevelFilter {
+  fn from(level: LogLevelFilter) -> Self {
+    match level {
       LogLevelFilter::Off => LevelFilter::Off,
       LogLevelFilter::Error => LevelFilter::Error,
       LogLevelFilter::Warn => LevelFilter::Warn,

@@ -29,7 +29,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use dotfiles_core::error::DotfilesError;
 use dotfiles_processor::context::{Context, REPOSITORY_URL};
-use dotfiles_processor::flags::{Command, FlagData, LogLevelFilter};
+use dotfiles_processor::flags::{Command, FlagData};
 use dotfiles_processor::process::process;
 
 fn unique_temp_dir(prefix: &str) -> PathBuf {
@@ -141,7 +141,9 @@ steps:
       file: main_yaml.to_str().unwrap().to_owned(),
       output: Some(output_script.to_str().unwrap().to_owned()),
     },
-    log_level_filter: LogLevelFilter::Info,
+    log_level_filter: None,
+    verbose: 0,
+    quiet: false,
   };
   process(&flag_data)?;
 

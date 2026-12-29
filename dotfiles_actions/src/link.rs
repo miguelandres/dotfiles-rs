@@ -38,8 +38,7 @@ use filesystem::OsFileSystem;
 use filesystem::UnixFileSystem;
 use getset::CopyGetters;
 use getset::Getters;
-use log::error;
-use log::info;
+use log::{debug, info, trace};
 use std::format;
 use std::io;
 use std::io::ErrorKind;
@@ -183,7 +182,7 @@ impl<F: FileSystem + UnixFileSystem> LinkAction<F> {
       resolve_symlink_target: options.resolve_symlink_target,
       current_dir,
     };
-    log::trace!("Creating new {:?}", action);
+    trace!("Creating new {action:?}");
     action
   }
 }
@@ -213,11 +212,19 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
             Err(e) => Err(e),
           }
         }
-        target = resolve_symlink_target(fs, &target)?
+        let resolved = resolve_symlink_target(fs, &target)?;
+        debug!(
+          "Resolved symlink target {} -> {}",
+          target.display(),
+          resolved.display()
+        );
+        target = resolved;
       }
       if target_exists || action.ignore_missing_target() {
-        if !fs.is_dir(path.parent().unwrap()) && action.create_parent_dirs() {
-          fs.create_dir_all(path.parent().unwrap())?
+        let parent = path.parent().unwrap();
+        if !fs.is_dir(parent) && action.create_parent_dirs() {
+          debug!("Creating parent directories {}", parent.display());
+          fs.create_dir_all(parent)?;
         }
         match (
           path_exists,
@@ -226,9 +233,18 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
           path_is_symlink,
           action.relink(),
         ) {
-          (true, true, true, _, _) => fs.remove_dir_all(&path)?, // path exists, force, is_dir
-          (true, true, false, _, _) => fs.remove_file(&path)?,   // path exists, force, is_file
-          (true, false, _, true, true) => fs.remove_file(&path)?, // path exists, no force, is_symlink, relink
+          (true, true, true, _, _) => {
+            debug!("Removing existing directory {} (force)", path.display());
+            fs.remove_dir_all(&path)?;
+          }
+          (true, true, false, _, _) => {
+            debug!("Removing existing file {} (force)", path.display());
+            fs.remove_file(&path)?;
+          }
+          (true, false, _, true, true) => {
+            debug!("Removing existing symlink {} (relink)", path.display());
+            fs.remove_file(&path)?;
+          }
           (true, false, _, true, false) =>
           // path exists, no force, is symlink, no relink
           {
@@ -263,16 +279,13 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
         info!("Created symlink {} -> {}", self.path, self.target);
         Ok(())
       }
-      Err(err) => {
-        error!(
+      Err(err) => Err(DotfilesError::from(
+        format!(
           "Couldn't create symlink {} -> {}: {}",
           self.path, self.target, err
-        );
-        Err(DotfilesError::from(
-          err.to_string(),
-          ErrorType::FileSystemError { fs_error: err },
-        ))
-      }
+        ),
+        ErrorType::FileSystemError { fs_error: err },
+      )),
     }
   }
 

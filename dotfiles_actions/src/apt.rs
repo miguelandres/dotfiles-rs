@@ -28,6 +28,7 @@ use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::yaml_util;
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::Getters;
+use log::{debug, trace};
 use std::path::Path;
 use strict_yaml_rust::StrictYaml;
 
@@ -38,7 +39,7 @@ fn apt_install_command(items: &[String]) -> InstallCommand {
     "sudo",
     args,
     "apt install",
-    "apt installing",
+    "installing apt packages",
     items.to_vec(),
   )
 }
@@ -86,14 +87,16 @@ impl AptAction {
       skip_in_ci,
       packages,
     };
-    log::trace!("Creating new {:?}", action);
+    trace!("Creating new {action:?}");
     action
   }
 }
 
 impl Action for AptAction {
   fn execute(&self) -> Result<(), DotfilesError> {
-    if !self.packages.is_empty() {
+    if self.packages.is_empty() {
+      debug!("No apt packages specified, skipping");
+    } else {
       apt_install_command(&self.packages).execute()?;
     }
     Ok(())

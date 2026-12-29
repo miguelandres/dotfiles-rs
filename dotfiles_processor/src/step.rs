@@ -32,9 +32,11 @@ use dotfiles_actions::filesystem::OsFileSystem;
 use dotfiles_actions::link::{LinkDefaults, NativeLinkAction};
 
 use dotfiles_core::Action;
+use dotfiles_core::action::is_running_in_ci;
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::path::relative_path;
 use dotfiles_core::yaml_util::{map_yaml_array, process_yaml_hash_until_first_err};
+use log::info;
 use strict_yaml_rust::StrictYaml;
 
 use crate::context::{Context, ScriptBuilder};
@@ -119,7 +121,11 @@ impl Step {
       return subcontext.run();
     }
     let (name, action) = self.as_action().unwrap();
-    action.check_conditions_and_execute().map_err(|mut err| {
+    if action.skip_in_ci() && is_running_in_ci() {
+      info!("Skipping {name} action in CI environment");
+      return Ok(());
+    }
+    action.execute().map_err(|mut err| {
       err.add_message_prefix(format!("Executing {name} action"));
       err
     })

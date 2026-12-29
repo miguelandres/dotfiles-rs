@@ -34,7 +34,7 @@ use filesystem::FileSystem;
 use filesystem::OsFileSystem;
 
 use getset::{CopyGetters, Getters};
-use log::info;
+use log::{debug, info, trace};
 
 use std::io::ErrorKind;
 use std::path::Path;
@@ -126,7 +126,7 @@ impl<F: FileSystem> CreateAction<F> {
       create_parent_dirs,
       current_dir,
     };
-    log::trace!("Creating new {:?}", action);
+    trace!("Creating new {action:?}");
     action
   }
 }
@@ -145,32 +145,33 @@ impl<F: FileSystem> Action for CreateAction<F> {
       directory: &str,
       create_parent_dirs: bool,
       current_dir: &Path,
-    ) -> Result<(), DotfilesError> {
+    ) -> Result<bool, DotfilesError> {
       let path = PathBuf::from(directory.to_owned());
       let path = process_home_dir_in_path(&path);
       let path = convert_path_to_absolute(&path, Some(current_dir))?;
-      if create_parent_dirs {
+      let result = if create_parent_dirs {
         fs.create_dir_all(path)
       } else {
         fs.create_dir(path)
+      };
+      match result {
+        Ok(()) => Ok(true),
+        Err(io_error) if io_error.kind() == ErrorKind::AlreadyExists => Ok(false),
+        Err(io_error) => Err(DotfilesError::from_io_error(io_error)),
       }
-      .or_else(|io_error| {
-        if let ErrorKind::AlreadyExists = io_error.kind() {
-          Ok(())
-        } else {
-          Err(DotfilesError::from_io_error(io_error))
-        }
-      })
     }
-    create_dir(
+    let created = create_dir(
       &self.fs,
       &self.directory,
       self.create_parent_dirs,
       &self.current_dir,
-    )
-    .map(|_| {
+    )?;
+    if created {
       info!("Created directory {}", self.directory);
-    })
+    } else {
+      debug!("Directory {} already exists, skipping", self.directory);
+    }
+    Ok(())
   }
 
   fn skip_in_ci(&self) -> bool {

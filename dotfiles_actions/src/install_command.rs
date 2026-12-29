@@ -23,7 +23,7 @@
 
 use dotfiles_core::{error::DotfilesError, exec_wrapper::execute_commands, shell::shell_escape};
 use getset::{CopyGetters, Getters};
-use log::info;
+use log::{debug, info};
 use subprocess::Exec;
 
 /// Represents a package-manager command (such as `brew install`, `apt install`, or `mas install`)
@@ -78,7 +78,13 @@ impl InstallCommand {
   /// Executes this command.
   pub fn execute(&self) -> Result<(), DotfilesError> {
     let item_list = self.items.join(", ");
-    info!("{} {}", self.action_description, item_list);
+    let mut chars = self.action_description.chars();
+    let capitalized_description = match chars.next() {
+      Some(first) => format!("{}{}", first.to_uppercase(), chars.as_str()),
+      None => String::new(),
+    };
+    info!("{capitalized_description}: {item_list}");
+    debug!("Running command: {}", self.to_shell_command());
     let mut cmd = Exec::cmd(self.program);
     for arg in &self.args {
       cmd = cmd.arg(arg);

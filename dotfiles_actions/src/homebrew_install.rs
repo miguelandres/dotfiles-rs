@@ -57,6 +57,7 @@ impl HomebrewInstallAction {
 impl Action for HomebrewInstallAction {
   fn execute(&self) -> Result<(), DotfilesError> {
     if !self.check_brew_is_installed() {
+      info!("Running Homebrew installation script");
       let result = execute_commands(
         vec![Exec::shell(
           "/bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"",
@@ -69,6 +70,7 @@ impl Action for HomebrewInstallAction {
       #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
       {
         result?;
+        info!("Configuring Homebrew shellenv in .zprofile and .bash_profile");
         execute_commands(
           vec![
             Exec::shell("echo 'eval \"$(/opt/homebrew/bin/brew shellenv)\"' >> $HOME/.zprofile"),
@@ -83,6 +85,7 @@ impl Action for HomebrewInstallAction {
       #[cfg(target_os = "linux")]
       {
         result?;
+        info!("Configuring Homebrew shellenv in .zprofile and .bash_profile");
         execute_commands(
           vec![
             Exec::shell(
@@ -97,7 +100,7 @@ impl Action for HomebrewInstallAction {
         )
       }
     } else {
-      info!("Homebrew already installed, no need to re-install");
+      info!("Homebrew is already installed, skipping");
       Ok(())
     }
   }

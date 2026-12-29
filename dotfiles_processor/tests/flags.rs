@@ -19,11 +19,65 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 use clap::{CommandFactory, Parser};
-use dotfiles_processor::flags::{Command, FlagData};
+use dotfiles_processor::flags::{Command, FlagData, LogLevelFilter};
 
 #[test]
 fn verify_cli() {
   FlagData::command().debug_assert()
+}
+
+#[test]
+fn parse_log_level_flags() {
+  let default_cli = FlagData::try_parse_from(["dotfiles", "apply-config", "config.yaml"]).unwrap();
+  assert_eq!(default_cli.effective_log_level(), LogLevelFilter::Info);
+
+  let explicit = FlagData::try_parse_from([
+    "dotfiles",
+    "--log-level-filter",
+    "warn",
+    "apply-config",
+    "config.yaml",
+  ])
+  .unwrap();
+  assert_eq!(explicit.effective_log_level(), LogLevelFilter::Warn);
+
+  let alias_after_subcommand = FlagData::try_parse_from([
+    "dotfiles",
+    "apply-config",
+    "config.yaml",
+    "--log-level",
+    "debug",
+  ])
+  .unwrap();
+  assert_eq!(
+    alias_after_subcommand.effective_log_level(),
+    LogLevelFilter::Debug
+  );
+
+  let verbose =
+    FlagData::try_parse_from(["dotfiles", "apply-config", "config.yaml", "-v"]).unwrap();
+  assert_eq!(verbose.effective_log_level(), LogLevelFilter::Debug);
+
+  let trace = FlagData::try_parse_from(["dotfiles", "apply-config", "config.yaml", "-vv"]).unwrap();
+  assert_eq!(trace.effective_log_level(), LogLevelFilter::Trace);
+
+  let quiet = FlagData::try_parse_from(["dotfiles", "-q", "apply-config", "config.yaml"]).unwrap();
+  assert_eq!(quiet.effective_log_level(), LogLevelFilter::Error);
+
+  assert!(
+    FlagData::try_parse_from(["dotfiles", "-v", "-q", "apply-config", "config.yaml"]).is_err()
+  );
+  assert!(
+    FlagData::try_parse_from([
+      "dotfiles",
+      "-v",
+      "--log-level",
+      "info",
+      "apply-config",
+      "config.yaml"
+    ])
+    .is_err()
+  );
 }
 
 #[test]

@@ -21,6 +21,7 @@
 
 //! Wraps some logic to run external commands and handle errors
 
+use log::trace;
 use std::io::Result as IoResult;
 use subprocess::{Exec, ExitStatus};
 
@@ -39,6 +40,7 @@ pub fn execute_commands(
   error_while_running_message: &str,
 ) -> Result<(), DotfilesError> {
   process_until_first_err(cmds, |cmd| {
+    trace!("Spawning subprocess: {cmd:?}");
     handle_exec_error(cmd.join(), io_error_message, error_while_running_message)
   })
 }

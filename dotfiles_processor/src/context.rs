@@ -34,6 +34,7 @@ use dotfiles_core::{
   yaml_util::{fold_hash_until_first_err, map_yaml_array, read_yaml_file},
 };
 use getset::Getters;
+use log::{debug, info, warn};
 use strict_yaml_rust::StrictYaml;
 
 use crate::step::{ContextDefaults, Step};
@@ -138,9 +139,9 @@ impl FromStr for Context {
   type Err = DotfilesError;
 
   fn from_str(file_name: &str) -> Result<Self, Self::Err> {
-    log::debug!("creating context for {:?}", file_name);
+    debug!("Creating context for {file_name}");
     let absolute_file = convert_path_to_absolute(&PathBuf::from(file_name), None)?;
-    log::debug!("Absolute file name: {:?}", absolute_file.to_str());
+    debug!("Resolved config path: {}", absolute_file.display());
 
     Ok(Self {
       defaults: Default::default(),
@@ -153,26 +154,35 @@ impl FromStr for Context {
 impl TryFrom<&Path> for Context {
   type Error = DotfilesError;
   fn try_from(file_name: &Path) -> Result<Self, Self::Error> {
-    log::debug!("creating context for {:?}", file_name.to_str().unwrap());
+    debug!("Creating context for {}", file_name.display());
+    let absolute_file = convert_path_to_absolute(file_name, None)?;
+    debug!("Resolved config path: {}", absolute_file.display());
 
     Ok(Self {
       defaults: Default::default(),
       steps: Default::default(),
-      file: convert_path_to_absolute(file_name, None)?,
+      file: absolute_file,
     })
   }
 }
 
 impl Context {
   pub fn subcontext(&self, file: &Path) -> Result<Context, DotfilesError> {
+    let absolute_file = convert_path_to_absolute(file, self.file.parent())?;
+    debug!(
+      "Creating subcontext for {} (resolved to {})",
+      file.display(),
+      absolute_file.display()
+    );
     Ok(Context {
       defaults: self.defaults,
       steps: Default::default(),
-      file: convert_path_to_absolute(file, self.file.parent())?,
+      file: absolute_file,
     })
   }
 
   pub fn parse_file(&mut self) -> Result<(), DotfilesError> {
+    debug!("Parsing configuration {}", self.file.display());
     {
       let yaml = read_yaml_file(&self.file)?;
       if let Some(hash) = yaml.first().and_then(|yaml_first| yaml_first.as_hash()) {
@@ -181,10 +191,20 @@ impl Context {
         }
         if let Some(yaml_steps) = hash.get(&StrictYaml::String("steps".into())) {
           self.steps = Self::parse_steps(&self.defaults, yaml_steps, self)?;
+          let step_word = if self.steps.len() == 1 {
+            "step"
+          } else {
+            "steps"
+          };
+          debug!(
+            "Parsed {} {step_word} from {}",
+            self.steps.len(),
+            self.file.display()
+          );
         } else {
-          log::warn!(
+          warn!(
             "File {} does not contain any steps to parse",
-            self.file.to_str().unwrap()
+            self.file.display()
           );
         }
 
@@ -213,7 +233,7 @@ impl Context {
       }
     }
     .map_err(|mut err| {
-      err.add_message_prefix(format!("Parsing {}", self.file.to_str().unwrap()));
+      err.add_message_prefix(format!("Parsing {}", self.file.display()));
       err
     })
   }
@@ -256,6 +276,7 @@ impl Context {
 
   /// Runs all steps in this context.
   pub fn run(&self) -> Result<(), DotfilesError> {
+    info!("Applying configuration {}", self.file.display());
     process_until_first_err(&self.steps, |step| step.execute())
   }
 

@@ -21,6 +21,8 @@
 
 //! This module contains the base trait for all [Action]s.
 
+use log::debug;
+
 use crate::error::DotfilesError;
 
 /// Skip this whole action in CI environments.
@@ -83,6 +85,7 @@ pub trait Action {
   /// CI, see [skip_in_ci](Self::skip_in_ci).
   fn check_conditions_and_execute(&self) -> Result<(), DotfilesError> {
     if self.skip_in_ci() && is_running_in_ci() {
+      debug!("Skipping action in CI environment");
       Ok(())
     } else {
       self.execute()

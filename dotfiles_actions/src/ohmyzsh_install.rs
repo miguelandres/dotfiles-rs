@@ -26,6 +26,7 @@ use dotfiles_core::action::Action;
 use dotfiles_core::error::DotfilesError;
 use dotfiles_core::exec_wrapper::execute_commands;
 use getset::CopyGetters;
+use log::{debug, info};
 use std::process::Command;
 use subprocess::Exec;
 
@@ -55,10 +56,11 @@ impl OhMyZshInstallAction {
 impl Action for OhMyZshInstallAction {
   fn execute(&self) -> Result<(), DotfilesError> {
     if self.check_oh_my_zsh_is_installed() {
-      log::info!("oh-my-zsh is already installed, no need to reinstall");
+      info!("Oh My Zsh is already installed, skipping");
       return Ok(());
     }
     if !self.check_zsh_is_installed() {
+      info!("zsh is not installed, installing zsh");
       #[cfg(target_os = "linux")]
       let cmd = Exec::shell("sudo apt install zsh");
       #[cfg(target_os = "macos")]
@@ -70,13 +72,17 @@ impl Action for OhMyZshInstallAction {
       )?;
     }
 
-    if !self.skip_chsh {
+    if self.skip_chsh {
+      debug!("Skipping chsh (--skip-chsh enabled)");
+    } else {
+      info!("Setting zsh as default shell with chsh");
       execute_commands(
         vec![Exec::shell("chsh -s $(which zsh)")],
         "Couldn't run chsh to set the shell to zsh",
         "Unexpected error while running chsh to set the shell to zsh",
       )?;
     }
+    info!("Running Oh My Zsh installation script");
     execute_commands(
       vec![Exec::shell(
         "sh -c \"$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\"",

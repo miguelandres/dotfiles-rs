@@ -33,6 +33,7 @@ use dotfiles_core::yaml_util::{
 };
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::{CopyGetters, Getters};
+use log::trace;
 #[cfg(target_os = "macos")]
 use std::fmt::Display;
 use std::path::Path;
@@ -72,7 +73,7 @@ pub fn mas_install_command(items: &[MacAppStoreItem]) -> InstallCommand {
   let mut args = vec!["install".into()];
   args.extend(items.iter().map(|it| it.id().to_string()));
   let labels = items.iter().map(ToString::to_string).collect();
-  InstallCommand::new("mas", args, "mas", "Installing from Mac App Store", labels)
+  InstallCommand::new("mas", args, "mas", "installing from Mac App Store", labels)
 }
 
 fn brew_tap_command(tap: &str) -> InstallCommand {
@@ -102,7 +103,7 @@ fn brew_install_formulae_command(items: &[String]) -> InstallCommand {
     "brew",
     args,
     "install formula",
-    "installing formula",
+    "installing Homebrew formulae",
     items.to_vec(),
   )
 }
@@ -120,7 +121,7 @@ fn brew_install_casks_command(items: &[String], force: bool, adopt: bool) -> Ins
     "brew",
     args,
     "install cask",
-    "installing cask",
+    "installing Homebrew casks",
     items.to_vec(),
   )
 }
@@ -236,7 +237,7 @@ impl BrewAction {
       #[cfg(target_os = "macos")]
       mas_apps,
     };
-    log::trace!("Creating new {:?}", action);
+    trace!("Creating new {action:?}");
     action
   }
 }

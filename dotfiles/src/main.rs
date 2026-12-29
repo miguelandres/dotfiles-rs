@@ -24,25 +24,46 @@ use dotfiles_processor::{
   flags::{Command, FlagData},
   process,
 };
-use simplelog::*;
+use log::{LevelFilter, debug, error, info};
+use simplelog::{ColorChoice, ConfigBuilder, TermLogger, TerminalMode};
+
 fn main() {
   let flag_data = FlagData::parse();
+  let log_level: LevelFilter = flag_data.effective_log_level().into();
   let terminal_mode = match &flag_data.command {
     Command::GenerateScript { output: None, .. } => TerminalMode::Stderr,
     _ => TerminalMode::Mixed,
   };
-  CombinedLogger::init(vec![TermLogger::new(
-    flag_data.log_level_filter.into(),
-    Config::default(),
+
+  let mut config_builder = ConfigBuilder::new();
+  config_builder.set_thread_level(LevelFilter::Off);
+  if log_level >= LevelFilter::Debug {
+    let _ = config_builder.set_time_offset_to_local();
+    config_builder.set_time_level(LevelFilter::Error);
+    config_builder.set_target_level(LevelFilter::Error);
+  } else {
+    config_builder.set_time_level(LevelFilter::Off);
+    config_builder.set_target_level(LevelFilter::Off);
+  }
+  if log_level >= LevelFilter::Trace {
+    config_builder.set_location_level(LevelFilter::Error);
+  } else {
+    config_builder.set_location_level(LevelFilter::Off);
+  }
+
+  TermLogger::init(
+    log_level,
+    config_builder.build(),
     terminal_mode,
     ColorChoice::Auto,
-  )])
-  .unwrap();
+  )
+  .expect("Failed to initialize terminal logger");
+
   match process::process(&flag_data) {
-    Ok(_) => log::info!("Process completed successfully"),
-    Err(error) => {
-      log::error!("{}", error);
-      log::debug!("Error Debug Info: {:?}", error);
+    Ok(_) => info!("Process completed successfully"),
+    Err(err) => {
+      error!("{err}");
+      debug!("Error debug info: {err:?}");
       std::process::exit(1);
     }
   }

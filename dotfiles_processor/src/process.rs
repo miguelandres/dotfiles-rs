@@ -61,9 +61,10 @@ fn format_generate_script_command(
   output_display: Option<&str>,
 ) -> String {
   let mut parts = vec!["dotfiles".to_owned()];
-  if flag_data.log_level_filter != LogLevelFilter::Info {
+  let effective_level = flag_data.effective_log_level();
+  if effective_level != LogLevelFilter::Info {
     parts.push("--log-level-filter".to_owned());
-    parts.push(flag_data.log_level_filter.as_cli_str().to_owned());
+    parts.push(effective_level.as_cli_str().to_owned());
   }
   parts.push("generate-script".to_owned());
   parts.push(shell_escape(file_display));
@@ -78,18 +79,25 @@ pub fn process(flag_data: &FlagData) -> Result<(), DotfilesError> {
   match &flag_data.command {
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     Command::InstallHomebrew => {
-      info!("Installing homebrew.");
+      info!("Installing Homebrew");
       HomebrewInstallAction::new().execute()
     }
     #[cfg(unix)]
     Command::InstallOhMyZsh { skip_chsh } => {
-      info!("Installing Oh My Zsh!");
+      info!("Installing Oh My Zsh");
       OhMyZshInstallAction::new(skip_chsh.to_owned()).execute()
     }
     Command::ApplyConfig { file, dry_run } => {
       let mut ctx = Context::from_str(file)?;
       ctx.parse_file()?;
-      if !dry_run {
+      if *dry_run {
+        let step_count = ctx.steps().len();
+        let step_word = if step_count == 1 { "step" } else { "steps" };
+        info!(
+          "Dry run: configuration {} is valid ({step_count} {step_word}); skipping execution",
+          ctx.file().display(),
+        );
+      } else {
         ctx.run()?;
       }
       Ok(())

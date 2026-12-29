@@ -28,6 +28,7 @@ use dotfiles_core::error::{DotfilesError, ErrorType, execution_error};
 use dotfiles_core::shell::shell_escape;
 use dotfiles_core::{Action, yaml_util};
 use getset::{CopyGetters, Getters};
+use log::{debug, info, trace};
 use strict_yaml_rust::StrictYaml;
 use subprocess::Exec;
 
@@ -107,7 +108,7 @@ impl ExecAction {
       description,
       echo,
     };
-    log::trace!("Creating new {:?}", action);
+    trace!("Creating new {action:?}");
     action
   }
 }
@@ -115,10 +116,13 @@ impl ExecAction {
 impl Action for ExecAction {
   fn execute(&self) -> Result<(), DotfilesError> {
     if let Some(description) = self.description.as_ref() {
-      log::info!("{}", description);
+      info!("{description}");
     }
     if self.echo {
-      log::info!("Running command: {0}", self.command);
+      info!("Running command: {}", self.raw_command);
+      debug!("Full shell command: {}", self.command);
+    } else {
+      debug!("Running command: {}", self.command);
     }
     Exec::shell(self.command()).join().map_or_else(
       |err| {
