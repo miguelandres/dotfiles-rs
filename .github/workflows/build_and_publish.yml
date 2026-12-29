@@ -14,164 +14,135 @@ on:
         type: string
 
 jobs:
-  build:
-    name: Build ${{ matrix.target.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        rust: [stable]
-        target:
-          - name: x86_64-unknown-linux-gnu
-            gh_env: ubuntu-latest
-          - name: x86_64-unknown-linux-musl
-            gh_env: ubuntu-latest
-          - name: aarch64-unknown-linux-gnu
-            gh_env: ubuntu-latest
-          - name: armv7-unknown-linux-gnueabihf
-            gh_env: ubuntu-latest
-          - name: aarch64-apple-darwin
-            gh_env: macos-latest
-          - name: x86_64-apple-darwin
-            gh_env: macos-latest
-        include:
-          - target:
-              name: x86_64-unknown-linux-gnu
-            cross: false
-            run_tests: true
-          - target:
-              name: x86_64-unknown-linux-musl
-            cross: false
-            run_tests: true
-          - target:
-              name: aarch64-unknown-linux-gnu
-            linker: gcc-aarch64-linux-gnu
-            cross: true
-            run_tests: false
-          - target:
-              name: armv7-unknown-linux-gnueabihf
-            linker: gcc-arm-linux-gnueabihf
-            cross: true
-            run_tests: false
-          - target:
-              name: aarch64-apple-darwin
-            cross: false
-            run_tests: false
-          - target:
-              name: x86_64-apple-darwin
-            cross: false
-            run_tests: true
-
+  build-linux:
+    name: Build Linux
+    runs-on: ubuntu-latest
     env:
-      PACKAGE_FILE: ${{ inputs.package_prefix }}-${{ matrix.target.name }}.${{ 'tar.gz' }}
-      CARGO_BUILD_DIR: target/${{ matrix.target.name }}/release
       RUST_BACKTRACE: full
-      RUSTV: ${{ matrix.rust }}
-    runs-on: ${{ matrix.target.gh_env }}
     steps:
       - name: Clone repo
         uses: actions/checkout@v6
+
       - name: Setup rust
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: ${{ matrix.rust}}
-          target: ${{ matrix.target.name }}
-          components: rustc, rust-std, cargo
-      - name: Install Linker
-        if: matrix.cross
+          targets: x86_64-unknown-linux-gnu, x86_64-unknown-linux-musl, aarch64-unknown-linux-gnu, armv7-unknown-linux-gnueabihf
+
+      - name: Install linkers
         run: |
-          sudo apt update
-          sudo apt install ${{ matrix.linker }}
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf
+
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: ${{ matrix.target.name }}--release--branch--${{ github.ref }}
-      - name: Cargo build
-        run: |
-          cargo build --package dotfiles --release --target ${{ matrix.target.name }}
-      - name: Package common
-        run: |
-          mkdir package
-          cp README.md package/README.md
-          cp LICENSE.txt package/LICENSE.txt
+          shared-key: linux--release--branch--${{ github.ref }}
 
-      - name: Package
+      - name: Build and package Linux targets
         run: |
-          mv package ${{ matrix.target.name }}
-          cp ${{ env.CARGO_BUILD_DIR }}/dotfiles ${{ matrix.target.name }}/dotfiles
-          cd ${{ matrix.target.name }}/
-          tar -czvf ../${{ env.PACKAGE_FILE }} *
+          set -euo pipefail
+          mkdir -p release-assets artifacts
+          for target in \
+            x86_64-unknown-linux-gnu \
+            x86_64-unknown-linux-musl \
+            aarch64-unknown-linux-gnu \
+            armv7-unknown-linux-gnueabihf; do
+            echo "::group::Build and package $target"
+            cargo build --package dotfiles --release --target "$target"
+            mkdir -p "artifacts/$target"
+            cp README.md LICENSE.txt "target/$target/release/dotfiles" "artifacts/$target/"
+            tar -czvf "release-assets/${{ inputs.package_prefix }}-${target}.tar.gz" -C "artifacts/$target" README.md LICENSE.txt dotfiles
+            echo "::endgroup::"
+          done
 
-      - name: Upload package
+      - name: Upload Linux packages
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ inputs.tag }}
           name: ${{ inputs.name }}
-          files: |
-            ${{ env.PACKAGE_FILE }}
+          files: release-assets/*.tar.gz
 
-      - name: Upload build artifact
+      - name: Upload Linux build artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.target.name }}
-          path: |
-            ${{ matrix.target.name }}
+          name: linux-binaries
+          path: artifacts/
 
-  build-mac-universal-binary-and-all-binaries-package:
-    name: Build macOS universal binary
-    needs: build
+  build-macos:
+    name: Build macOS
     runs-on: macos-latest
     env:
-      MACOS_PACKAGE_FILE: ${{ inputs.package_prefix }}-macos-universal.tar.gz
+      RUST_BACKTRACE: full
+    steps:
+      - name: Clone repo
+        uses: actions/checkout@v6
+
+      - name: Setup rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos--release--branch--${{ github.ref }}
+
+      - name: Build and package macOS targets
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets artifacts
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            echo "::group::Build and package $target"
+            cargo build --package dotfiles --release --target "$target"
+            mkdir -p "artifacts/$target"
+            cp README.md LICENSE.txt "target/$target/release/dotfiles" "artifacts/$target/"
+            tar -czvf "release-assets/${{ inputs.package_prefix }}-${target}.tar.gz" -C "artifacts/$target" README.md LICENSE.txt dotfiles
+            echo "::endgroup::"
+          done
+
+          echo "::group::Create and package macOS universal binary"
+          mkdir -p artifacts/macos-universal
+          lipo -create -output artifacts/macos-universal/dotfiles \
+            artifacts/x86_64-apple-darwin/dotfiles \
+            artifacts/aarch64-apple-darwin/dotfiles
+          chmod +x artifacts/macos-universal/dotfiles
+          tar -czvf "release-assets/${{ inputs.package_prefix }}-macos-universal.tar.gz" -C artifacts/macos-universal dotfiles
+          echo "::endgroup::"
+
+      - name: Upload macOS packages
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: ${{ inputs.name }}
+          files: release-assets/*.tar.gz
+
+      - name: Upload macOS build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-binaries
+          path: artifacts/
+
+  package-all-binaries:
+    name: Package all binaries
+    needs: [build-linux, build-macos]
+    runs-on: ubuntu-latest
+    env:
       ALL_BINARIES_PACKAGE_FILE: ${{ inputs.package_prefix }}-all_binaries.tar.gz
     steps:
       - name: Download all binaries
         uses: actions/download-artifact@v8
+
       - name: Display structure of downloaded files
         run: ls -R
-      - name: Make universal binary
+
+      - name: Organize and package all binaries
         run: |
-          mkdir macos-universal
-          lipo -create -output macos-universal/dotfiles x86_64-apple-darwin/dotfiles aarch64-apple-darwin/dotfiles
-          chmod +x macos-universal/dotfiles
-
-      - name: Package macOS
-        run: |
-          cd macos-universal
-          tar -czvf ../${{ env.MACOS_PACKAGE_FILE }} *
-
-      - name: Upload package
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ inputs.tag }}
-          name: ${{ inputs.name }}
-          files: |
-            ${{ env.MACOS_PACKAGE_FILE }}
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: macos-universal
-          path: |
-            macos-universal
-
-      - name: Organize package
-        run: |
-          mkdir package
-          mv macos-universal/dotfiles package/dotfiles-macos
-          chmod +x package/dotfiles-macos
-
-          mv x86_64-unknown-linux-musl/dotfiles package/dotfiles-x86_64
-          chmod +x package/dotfiles-x86_64
-
-          mv armv7-unknown-linux-gnueabihf/dotfiles package/dotfiles-armv7
-          chmod +x package/dotfiles-armv7
-
-          mv aarch64-unknown-linux-gnu/dotfiles package/dotfiles-aarch64
-          chmod +x package/dotfiles-aarch64
-
-      - name: Package all binaries
-        run: |
-          cd package
-          tar -czvf ../${{ env.ALL_BINARIES_PACKAGE_FILE }} *
+          set -euo pipefail
+          mkdir -p package
+          cp macos-binaries/macos-universal/dotfiles package/dotfiles-macos
+          cp linux-binaries/x86_64-unknown-linux-musl/dotfiles package/dotfiles-x86_64
+          cp linux-binaries/armv7-unknown-linux-gnueabihf/dotfiles package/dotfiles-armv7
+          cp linux-binaries/aarch64-unknown-linux-gnu/dotfiles package/dotfiles-aarch64
+          chmod +x package/dotfiles-*
+          tar -czvf "${{ env.ALL_BINARIES_PACKAGE_FILE }}" -C package dotfiles-macos dotfiles-x86_64 dotfiles-armv7 dotfiles-aarch64
 
       - name: Upload package
         uses: softprops/action-gh-release@v3

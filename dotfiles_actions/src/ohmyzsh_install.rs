@@ -25,8 +25,10 @@
 use dotfiles_core::action::Action;
 use dotfiles_core::error::DotfilesError;
 use dotfiles_core::exec_wrapper::execute_commands;
+use dotfiles_core::path::process_home_dir_in_path;
 use getset::CopyGetters;
 use log::{debug, info};
+use std::path::Path;
 use std::process::Command;
 use subprocess::Exec;
 
@@ -43,13 +45,14 @@ impl OhMyZshInstallAction {
   pub fn new(skip_chsh: bool) -> Self {
     OhMyZshInstallAction { skip_chsh }
   }
-  /// Returns true if it can find a brew command
+  /// Returns true if it can find a zsh command
   pub fn check_zsh_is_installed(&self) -> bool {
     Command::new("which").arg("zsh").status().unwrap().success()
   }
-  /// Returns true if the $ZSH environment var is set
+  /// Returns true if the `$ZSH` environment var is non-empty or `~/.oh-my-zsh` exists
   pub fn check_oh_my_zsh_is_installed(&self) -> bool {
-    std::env::var("ZSH").is_ok()
+    std::env::var("ZSH").is_ok_and(|val| !val.is_empty())
+      || process_home_dir_in_path(Path::new("~/.oh-my-zsh")).is_dir()
   }
 }
 
@@ -98,7 +101,7 @@ impl Action for OhMyZshInstallAction {
 
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
     let mut lines = vec![
-      "if [ -z \"${ZSH+x}\" ]; then".to_owned(),
+      "if [ -z \"${ZSH:-}\" ] && [ ! -d \"$HOME/.oh-my-zsh\" ]; then".to_owned(),
       "  if ! command -v zsh >/dev/null 2>&1; then".to_owned(),
     ];
     #[cfg(target_os = "linux")]
@@ -115,5 +118,104 @@ impl Action for OhMyZshInstallAction {
     );
     lines.push("fi".to_owned());
     Ok(vec![lines.join("\n")])
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::OhMyZshInstallAction;
+  use dotfiles_core::action::Action;
+  use std::env;
+  use std::fs;
+  use std::path::PathBuf;
+  use std::sync::Mutex;
+  use std::time::{SystemTime, UNIX_EPOCH};
+
+  static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+  struct EnvGuard {
+    prev_home: Option<String>,
+    prev_zsh: Option<String>,
+    temp_dir: PathBuf,
+  }
+
+  impl EnvGuard {
+    fn new(prefix: &str) -> Self {
+      let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+      let temp_dir = env::temp_dir().join(format!("{}_{}_{}", prefix, std::process::id(), nanos));
+      fs::create_dir_all(&temp_dir).unwrap();
+      let prev_home = env::var("HOME").ok();
+      let prev_zsh = env::var("ZSH").ok();
+      // SAFETY: Synchronized by ENV_LOCK across tests in this module.
+      unsafe {
+        env::set_var("HOME", &temp_dir);
+        env::remove_var("ZSH");
+      }
+      Self {
+        prev_home,
+        prev_zsh,
+        temp_dir,
+      }
+    }
+  }
+
+  impl Drop for EnvGuard {
+    fn drop(&mut self) {
+      // SAFETY: Synchronized by ENV_LOCK across tests in this module.
+      unsafe {
+        match &self.prev_home {
+          Some(val) => env::set_var("HOME", val),
+          None => env::remove_var("HOME"),
+        }
+        match &self.prev_zsh {
+          Some(val) => env::set_var("ZSH", val),
+          None => env::remove_var("ZSH"),
+        }
+      }
+      let _ = fs::remove_dir_all(&self.temp_dir);
+    }
+  }
+
+  #[test]
+  fn detects_oh_my_zsh_via_env_or_home_directory() {
+    let _lock = ENV_LOCK.lock().unwrap();
+    let guard = EnvGuard::new("dotfiles_omz_check");
+    let action = OhMyZshInstallAction::new(true);
+
+    assert!(!action.check_oh_my_zsh_is_installed());
+
+    // SAFETY: Synchronized by ENV_LOCK.
+    unsafe {
+      env::set_var("ZSH", "");
+    }
+    assert!(!action.check_oh_my_zsh_is_installed());
+
+    // SAFETY: Synchronized by ENV_LOCK.
+    unsafe {
+      env::set_var("ZSH", "/custom/oh-my-zsh");
+    }
+    assert!(action.check_oh_my_zsh_is_installed());
+
+    // SAFETY: Synchronized by ENV_LOCK.
+    unsafe {
+      env::remove_var("ZSH");
+    }
+    assert!(!action.check_oh_my_zsh_is_installed());
+
+    fs::create_dir_all(guard.temp_dir.join(".oh-my-zsh")).unwrap();
+    assert!(action.check_oh_my_zsh_is_installed());
+  }
+
+  #[test]
+  fn generate_script_checks_env_and_default_dir() {
+    let action = OhMyZshInstallAction::new(true);
+    let script = action.generate_script().unwrap();
+    assert_eq!(script.len(), 1);
+    assert!(
+      script[0].starts_with("if [ -z \"${ZSH:-}\" ] && [ ! -d \"$HOME/.oh-my-zsh\" ]; then\n")
+    );
   }
 }

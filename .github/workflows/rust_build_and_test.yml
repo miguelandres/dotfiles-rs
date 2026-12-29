@@ -8,99 +8,107 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: full
 
 jobs:
-  build-and-test:
-    name: Build ${{ matrix.target.name }}
-    runs-on: ${{ matrix.target.gh_env }}
-    strategy:
-      fail-fast: false
-      matrix:
-        rust: [stable]
-        target:
-          - name: x86_64-unknown-linux-gnu
-            gh_env: ubuntu-latest
-          - name: x86_64-unknown-linux-musl
-            gh_env: ubuntu-latest
-          - name: aarch64-unknown-linux-gnu
-            gh_env: ubuntu-latest
-            linker: gcc-aarch64-linux-gnu
-          - name: armv7-unknown-linux-gnueabihf
-            gh_env: ubuntu-latest
-            linker: gcc-arm-linux-gnueabihf
-          - name: aarch64-apple-darwin
-            gh_env: macos-latest
-          - name: x86_64-apple-darwin
-            gh_env: macos-latest
-        include:
-          - target:
-              name: x86_64-unknown-linux-gnu
-            cross: false
-            run_tests: true
-          - target:
-              name: x86_64-unknown-linux-musl
-            cross: false
-            run_tests: true
-          - target:
-              name: aarch64-unknown-linux-gnu
-            linker: gcc-aarch64-linux-gnu
-            cross: true
-            run_tests: false
-          - target:
-              name: armv7-unknown-linux-gnueabihf
-            linker: gcc-arm-linux-gnueabihf
-            cross: true
-            run_tests: false
-          - target:
-              name: aarch64-apple-darwin
-            cross: false
-            run_tests: false
-          - target:
-              name: x86_64-apple-darwin
-            cross: false
-            run_tests: true
+  build-and-test-linux:
+    name: Build & Test (Linux)
+    runs-on: ubuntu-latest
     env:
-      RUST_BACKTRACE: full
-      RUSTV: ${{ matrix.rust }}
-
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: qemu-aarch64 -L /usr/aarch64-linux-gnu
+      CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_RUNNER: qemu-arm -L /usr/arm-linux-gnueabihf
     steps:
       - uses: actions/checkout@v6
-      # When rustup is updated, it tries to replace its binary, which on Windows is somehow locked.
-      # This can result in the CI failure, see: https://github.com/rust-lang/rustup/issues/3029
+
       - name: Setup rust
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: ${{ matrix.rust}}
-          target: ${{ matrix.target.name }}
-      - name: Install Linker
-        if: matrix.cross
-        run: |
-          sudo apt update
-          sudo apt install ${{ matrix.linker }}
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: ${{ matrix.target.name }}--branch--${{ github.ref }}
-      - name: Build
-        run: cargo build --target ${{ matrix.target.name }}
-      - name: Install zsh
-        if: matrix.run_tests && runner.os == 'Linux'
+          targets: x86_64-unknown-linux-gnu, x86_64-unknown-linux-musl, aarch64-unknown-linux-gnu, armv7-unknown-linux-gnueabihf
+
+      - name: Install linkers, QEMU, and zsh
         run: |
           sudo apt-get update
-          sudo apt-get install -y zsh
-      - name: Run tests
-        # cannot run arm or aarch64 at all on github actions :(
-        if: matrix.run_tests
-        run: cargo test --target ${{ matrix.target.name }}
-      - name: Quick and dirty config test
-        # cannot run arm or aarch64 at all on github actions :(
-        if: matrix.run_tests
+          sudo apt-get install -y gcc-aarch64-linux-gnu gcc-arm-linux-gnueabihf qemu-user zsh
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: linux--branch--${{ github.ref }}
+
+      - name: Build and test Linux targets
         run: |
-          cargo run --target ${{ matrix.target.name }} -- --log-level-filter debug apply-config tests/defaults_only.yaml
-          cargo run --target ${{ matrix.target.name }} -- --log-level-filter debug apply-config tests/basic_run.yaml
-          cargo run --target ${{ matrix.target.name }} -- --log-level-filter debug apply-config tests/super_context.yaml
-      - name: Install Homebrew & ohmyzsh and check brew is installed
-        # cannot run arm or aarch64 at all on github actions :(
-        if: matrix.run_tests
+          set -euo pipefail
+          for target in \
+            x86_64-unknown-linux-gnu \
+            x86_64-unknown-linux-musl \
+            aarch64-unknown-linux-gnu \
+            armv7-unknown-linux-gnueabihf; do
+            echo "::group::Build and test $target"
+            cargo build --target "$target"
+            cargo test --target "$target"
+            echo "::endgroup::"
+          done
+
+      - name: Config smoke tests
         run: |
-          cargo run --target ${{ matrix.target.name }} -- --log-level-filter debug install-homebrew
-          cargo run --target ${{ matrix.target.name }} -- --log-level-filter debug install-oh-my-zsh --skip-chsh
+          set -euo pipefail
+          for target in \
+            x86_64-unknown-linux-gnu \
+            x86_64-unknown-linux-musl \
+            aarch64-unknown-linux-gnu \
+            armv7-unknown-linux-gnueabihf; do
+            echo "::group::Config smoke test ($target)"
+            rm -rf scratch_dir
+            cargo run --target "$target" -- --log-level-filter debug apply-config tests/defaults_only.yaml
+            cargo run --target "$target" -- --log-level-filter debug apply-config tests/basic_run.yaml
+            cargo run --target "$target" -- --log-level-filter debug apply-config tests/super_context.yaml
+            echo "::endgroup::"
+          done
+          rm -rf scratch_dir
+
+      - name: Install Homebrew & Oh My Zsh smoke test
+        run: |
+          cargo run --target x86_64-unknown-linux-gnu -- --log-level-filter debug install-homebrew
+          cargo run --target x86_64-unknown-linux-gnu -- --log-level-filter debug install-oh-my-zsh --skip-chsh
+
+  build-and-test-macos:
+    name: Build & Test (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos--branch--${{ github.ref }}
+
+      - name: Build and test macOS targets
+        run: |
+          set -euo pipefail
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            echo "::group::Build and test $target"
+            cargo build --target "$target"
+            cargo test --target "$target"
+            echo "::endgroup::"
+          done
+
+      - name: Config smoke tests
+        run: |
+          set -euo pipefail
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            echo "::group::Config smoke test ($target)"
+            rm -rf scratch_dir
+            cargo run --target "$target" -- --log-level-filter debug apply-config tests/defaults_only.yaml
+            cargo run --target "$target" -- --log-level-filter debug apply-config tests/basic_run.yaml
+            cargo run --target "$target" -- --log-level-filter debug apply-config tests/super_context.yaml
+            echo "::endgroup::"
+          done
+          rm -rf scratch_dir
+
+      - name: Install Homebrew & Oh My Zsh smoke test
+        run: |
+          cargo run --target aarch64-apple-darwin -- --log-level-filter debug install-homebrew
+          cargo run --target aarch64-apple-darwin -- --log-level-filter debug install-oh-my-zsh --skip-chsh
