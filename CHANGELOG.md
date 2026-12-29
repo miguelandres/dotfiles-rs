@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v3.0.0] - 2026-12-29
+### :sparkles: New Features
+- [`2d9ac08`](https://github.com/miguelandres/dotfiles-rs/commit/2d9ac0842580ff71b2e852d4545a52f1726e0844) - make generated scripts portable zsh with relative cd navigation and header *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :recycle: Refactors
+- [`2a10a92`](https://github.com/miguelandres/dotfiles-rs/commit/2a10a92be10fce187c73d40cf5d5b15118a5f02d) - replace KnownDirective and KnownAction with Step *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`2b5094c`](https://github.com/miguelandres/dotfiles-rs/commit/2b5094c87fb844afe61e8bf8164b02eb9e71438a) - flatten single-file action modules in dotfiles_actions *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`c8827ec`](https://github.com/miguelandres/dotfiles-rs/commit/c8827ece19aa25dc83854444e1ed98070287f7d6) - replace InstallCommand trait with struct and standardize getset getters *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`8f7ed3d`](https://github.com/miguelandres/dotfiles-rs/commit/8f7ed3d24e76ca25523a9549b2b0f650cb3756b7) - replace untyped Settings maps with typed defaults structs *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :wrench: Chores
+- [`15b16a1`](https://github.com/miguelandres/dotfiles-rs/commit/15b16a13d899a5838b26b9a0a42795b27e402751) - switch to stable Rust, drop unused deps and nightly features *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`9e92ec7`](https://github.com/miguelandres/dotfiles-rs/commit/9e92ec79eacc2fa50c41e0f2a6dfb7195655ed15) - move inline imports to module top-level and fix clippy 1.101 lints *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`cb6c95a`](https://github.com/miguelandres/dotfiles-rs/commit/cb6c95a2624639c4d116e0f51aa44df9a5715e66) - ignore .local/ directory for local notes and plans *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+
 ## [v2.1.0] - 2026-12-28
 ### :sparkles: New Features
 - [`0cc46ca`](https://github.com/miguelandres/dotfiles-rs/commit/0cc46ca0a7a54e4fa3a4e490333196ef99a8475d) - add generate-script subcommand to emit POSIX shell scripts *(commit by [@miguelandres](https://github.com/miguelandres))*
@@ -43,3 +59,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [nightly-2026-06-15]: https://github.com/miguelandres/dotfiles-rs/compare/nightly-2026-06-14...nightly-2026-06-15
 [v2.0.0]: https://github.com/miguelandres/dotfiles-rs/compare/nightly-2026-06-14...v2.0.0
 [v2.1.0]: https://github.com/miguelandres/dotfiles-rs/compare/v2.0.0...v2.1.0
+[v3.0.0]: https://github.com/miguelandres/dotfiles-rs/compare/v2.1.0...v3.0.0
