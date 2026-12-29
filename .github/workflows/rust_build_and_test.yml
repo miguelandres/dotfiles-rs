@@ -82,6 +82,11 @@ jobs:
           shared-key: ${{ matrix.target.name }}--branch--${{ github.ref }}
       - name: Build
         run: cargo build --target ${{ matrix.target.name }}
+      - name: Install zsh
+        if: matrix.run_tests && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh
       - name: Run tests
         # cannot run arm or aarch64 at all on github actions :(
         if: matrix.run_tests
