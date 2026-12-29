@@ -25,10 +25,9 @@
 extern crate strict_yaml_rust;
 
 use derivative::Derivative;
-use dotfiles_core::error::DotfilesError;
+use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::path::process_home_dir_in_path;
-use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
 use dotfiles_core::shell::shell_escape_relative_path;
 use dotfiles_core::yaml_util;
 use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
@@ -51,15 +50,33 @@ pub const CREATE_PARENT_DIRS_SETTING: &str = "create_parent_dirs";
 /// name of the directory to create
 pub const DIR_SETTING: &str = "dir";
 
-/// Default settings for the Create action.
-pub fn default_settings() -> Settings {
-  initialize_settings_object(&[
-    (
-      CREATE_PARENT_DIRS_SETTING.to_owned(),
-      Setting::Boolean(false),
-    ),
-    (SKIP_IN_CI_SETTING.to_owned(), Setting::Boolean(false)),
-  ])
+/// Default settings for [`CreateAction`].
+#[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
+pub struct CreateDefaults {
+  /// Creates parent directories if they do not exist already.
+  pub create_parent_dirs: bool,
+  /// Skips actions if running in a CI environment.
+  pub skip_in_ci: bool,
+}
+
+impl CreateDefaults {
+  /// Applies default overrides from a YAML hash.
+  pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
+    yaml_util::process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
+      CREATE_PARENT_DIRS_SETTING => {
+        self.create_parent_dirs = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      SKIP_IN_CI_SETTING => {
+        self.skip_in_ci = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      _ => Err(DotfilesError::from(
+        format!("Action type `create` could not parse settings, unknown setting: {key}"),
+        ErrorType::InconsistentConfigurationError,
+      )),
+    })
+  }
 }
 
 /// [CreateAction] creates a new [directory](CreateAction::directory) when executed
@@ -172,29 +189,33 @@ impl<F: FileSystem> Action for CreateAction<F> {
   }
 }
 
-/// Static parsing function to build a CreateAction from YAML and settings context
+/// Static parsing function to build a CreateAction from YAML and defaults context
 pub fn parse_action<F: FileSystem>(
   fs: F,
-  settings: &Settings,
+  defaults: &CreateDefaults,
   yaml: &StrictYaml,
   current_dir: &Path,
 ) -> Result<CreateAction<F>, DotfilesError> {
-  let defaults = default_settings();
+  if let StrictYaml::String(dir) = yaml {
+    return CreateAction::new(
+      fs,
+      defaults.skip_in_ci,
+      dir.clone(),
+      defaults.create_parent_dirs,
+      current_dir.to_owned(),
+    );
+  }
+  let directory = yaml_util::get_string_from_yaml_hash(DIR_SETTING, yaml)?;
+  let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
+    .unwrap_or(defaults.skip_in_ci);
+  let create_parent_dirs =
+    yaml_util::get_optional_boolean_from_yaml_hash(CREATE_PARENT_DIRS_SETTING, yaml)?
+      .unwrap_or(defaults.create_parent_dirs);
   CreateAction::new(
     fs,
-    yaml_util::get_boolean_setting_from_yaml_or_context(
-      SKIP_IN_CI_SETTING,
-      yaml,
-      settings,
-      &defaults,
-    )?,
-    yaml_util::get_string_content_or_keyed_value(yaml, Some(DIR_SETTING))?,
-    yaml_util::get_boolean_setting_from_yaml_or_context(
-      CREATE_PARENT_DIRS_SETTING,
-      yaml,
-      settings,
-      &defaults,
-    )?,
+    skip_in_ci,
+    directory,
+    create_parent_dirs,
     current_dir.to_owned(),
   )
 }

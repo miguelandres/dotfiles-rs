@@ -24,11 +24,12 @@ use std::path::PathBuf;
 
 use crate::utils::read_test_yaml;
 
-use dotfiles_core::{error::DotfilesError, settings::Settings, Action};
+use dotfiles_actions::apt::AptDefaults;
+use dotfiles_core::{error::DotfilesError, Action};
 
 #[test]
 fn apt_action_parsed() -> Result<(), DotfilesError> {
-  let default_settings = Settings::new();
+  let default_settings = AptDefaults::default();
   let yaml = read_test_yaml("directive/apt/plain_functional.yaml")
     .unwrap()
     .pop()

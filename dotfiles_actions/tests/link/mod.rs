@@ -22,24 +22,13 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 use crate::utils::{check_action_fail, read_test_yaml, setup_fs};
-use dotfiles_actions::link::default_settings;
-use dotfiles_actions::link::FakeLinkAction;
-use dotfiles_actions::link::CREATE_PARENT_DIRS_SETTING;
-use dotfiles_actions::link::FORCE_SETTING;
-use dotfiles_actions::link::IGNORE_MISSING_TARGET_SETTING;
-use dotfiles_actions::link::RELINK_SETTING;
-use dotfiles_actions::link::RESOLVE_SYMLINK_TARGET_SETTING;
-
-use dotfiles_core::action::SKIP_IN_CI_SETTING;
+use dotfiles_actions::link::{FakeLinkAction, LinkDefaults};
 use dotfiles_core::error::DotfilesError;
-use dotfiles_core::settings::initialize_settings_object;
-use dotfiles_core::settings::Setting;
 use dotfiles_core::Action;
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
 use filesystem::UnixFileSystem;
-
-use dotfiles_core::settings::Settings;
+use strict_yaml_rust::StrictYamlLoader;
 
 use std::env;
 use std::path::PathBuf;
@@ -49,16 +38,17 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs)?;
   fs.create_dir("/home/user/target").unwrap();
-  let mut settings = Settings::new();
-  settings.insert(SKIP_IN_CI_SETTING.to_owned(), Setting::Boolean(true));
+  let options = LinkDefaults {
+    skip_in_ci: true,
+    ..Default::default()
+  };
   env::set_var("DOTFILES_TESTING_ENV_VAR", "true");
   env::set_var("TESTING_ONLY_FAKE_CI", "true");
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   action.check_conditions_and_execute()?;
@@ -79,14 +69,12 @@ fn convert_to_absolute() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs)?;
   fs.create_dir("/home/user/target").unwrap();
-  let settings = Settings::new();
 
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("target"),
-    &settings,
-    &default_settings(),
+    LinkDefaults::default(),
     PathBuf::from("/home/user"),
   )?;
   action.check_conditions_and_execute()?;
@@ -104,14 +92,12 @@ fn handles_tildes() -> Result<(), DotfilesError> {
   setup_fs(&fs)?;
   env::set_var("HOME", "/home/user");
   fs.create_dir("/home/user/target").unwrap();
-  let settings = Settings::new();
 
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("~/path"),
     String::from("/home/user/target"),
-    &settings,
-    &default_settings(),
+    LinkDefaults::default(),
     PathBuf::from("/home/user"),
   )?;
   action.check_conditions_and_execute()?;
@@ -127,13 +113,11 @@ fn link_fails_on_nonexistent_path() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/target").unwrap();
-  let settings = Settings::new();
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/nonexistent_path/path"),
     String::from("/home/user/target"),
-    &settings,
-    &default_settings(),
+    LinkDefaults::default(),
     PathBuf::from("/home/user"),
   )?;
   check_action_fail(
@@ -151,16 +135,15 @@ fn link_succeeds_on_nonexistent_path_with_create_parent_dirs() -> Result<(), Dot
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/target").unwrap();
-  let settings = initialize_settings_object(&[(
-    CREATE_PARENT_DIRS_SETTING.to_string(),
-    Setting::Boolean(true),
-  )]);
+  let options = LinkDefaults {
+    create_parent_dirs: true,
+    ..Default::default()
+  };
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/nonexistent_path/path"),
     String::from("/home/user/target"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   action.execute()
@@ -172,13 +155,11 @@ fn link_fails_on_readonly_dir() -> Result<(), DotfilesError> {
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/readonly").unwrap();
   fs.set_readonly("/home/user/readonly", true).unwrap();
-  let settings = Settings::new();
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/readonly/some"),
     String::from("/home/user"),
-    &settings,
-    &default_settings(),
+    LinkDefaults::default(),
     PathBuf::from("/home/user"),
   )?;
   check_action_fail(
@@ -194,13 +175,11 @@ fn link_fails_on_readonly_dir() -> Result<(), DotfilesError> {
 fn link_fails_on_nonexistent_target() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
-  let settings = Settings::new();
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target"),
-    &settings,
-    &default_settings(),
+    LinkDefaults::default(),
     PathBuf::from("/home/user"),
   )?;
   check_action_fail(
@@ -218,16 +197,15 @@ fn link_succeeds_on_nonexistent_target_if_ignoring_missing_target() -> Result<()
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/target").unwrap();
-  let settings = initialize_settings_object(&[(
-    String::from(IGNORE_MISSING_TARGET_SETTING),
-    Setting::Boolean(true),
-  )]);
+  let options = LinkDefaults {
+    ignore_missing_target: true,
+    ..Default::default()
+  };
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   action.execute()
@@ -240,25 +218,23 @@ fn link_fails_on_existing_link() -> Result<(), DotfilesError> {
   fs.create_dir("/home/user/target").unwrap();
   fs.create_dir("/home/user/target2").unwrap();
   fs.symlink("/home/user/target", "/home/user/path").unwrap();
-  let settings = Settings::new();
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target2"),
-    &settings,
-    &default_settings(),
+    LinkDefaults::default(),
     PathBuf::from("/home/user"),
   )?;
   check_action_fail(
-        &action,
-        format!(
-            "Could create {} pointing to {}, this shouldn't happen since the {} already exists as a symlink to {}",
-            action.path(),
-            action.target(),
-            action.path(),
-            fs.get_symlink_src(action.path()).unwrap().to_str().unwrap()
-        ),
-    )
+    &action,
+    format!(
+      "Could create {} pointing to {}, this shouldn't happen since the {} already exists as a symlink to {}",
+      action.path(),
+      action.target(),
+      action.path(),
+      fs.get_symlink_src(action.path()).unwrap().to_str().unwrap()
+    ),
+  )
 }
 
 #[test]
@@ -268,14 +244,15 @@ fn link_succeeds_on_existing_link_with_relink() -> Result<(), DotfilesError> {
   fs.create_dir("/home/user/target").unwrap();
   fs.create_dir("/home/user/target2").unwrap();
   fs.symlink("/home/user/target", "/home/user/path").unwrap();
-  let settings =
-    initialize_settings_object(&[(String::from(RELINK_SETTING), Setting::Boolean(true))]);
+  let options = LinkDefaults {
+    relink: true,
+    ..Default::default()
+  };
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target2"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   action.execute()
@@ -288,14 +265,15 @@ fn link_fails_on_existing_file_with_relink() -> Result<(), DotfilesError> {
   fs.create_dir("/home/user/target").unwrap();
   fs.create_dir("/home/user/target2").unwrap();
   fs.create_file("/home/user/path", "").unwrap();
-  let settings =
-    initialize_settings_object(&[(String::from(RELINK_SETTING), Setting::Boolean(true))]);
+  let options = LinkDefaults {
+    relink: true,
+    ..Default::default()
+  };
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target2"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   check_action_fail(
@@ -316,14 +294,15 @@ fn link_fails_on_existing_dir_with_relink() -> Result<(), DotfilesError> {
   fs.create_dir("/home/user/target").unwrap();
   fs.create_dir("/home/user/target2").unwrap();
   fs.create_dir("/home/user/path").unwrap();
-  let settings =
-    initialize_settings_object(&[(String::from(RELINK_SETTING), Setting::Boolean(true))]);
+  let options = LinkDefaults {
+    relink: true,
+    ..Default::default()
+  };
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target2"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   check_action_fail(
@@ -344,14 +323,15 @@ fn link_succeeds_on_existing_link_with_force() -> Result<(), DotfilesError> {
   fs.create_dir("/home/user/target").unwrap();
   fs.create_dir("/home/user/target2").unwrap();
   fs.symlink("/home/user/target", "/home/user/path").unwrap();
-  let settings =
-    initialize_settings_object(&[(String::from(FORCE_SETTING), Setting::Boolean(true))]);
+  let options = LinkDefaults {
+    force: true,
+    ..Default::default()
+  };
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target2"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   action.execute()
@@ -364,14 +344,15 @@ fn link_fails_on_existing_file_with_force() -> Result<(), DotfilesError> {
   fs.create_dir("/home/user/target").unwrap();
   fs.create_dir("/home/user/target2").unwrap();
   fs.create_file("/home/user/path", "").unwrap();
-  let settings =
-    initialize_settings_object(&[(String::from(FORCE_SETTING), Setting::Boolean(true))]);
+  let options = LinkDefaults {
+    force: true,
+    ..Default::default()
+  };
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target2"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   action.execute()
@@ -384,14 +365,15 @@ fn link_fails_on_existing_dir_with_force() -> Result<(), DotfilesError> {
   fs.create_dir("/home/user/target").unwrap();
   fs.create_dir("/home/user/target2").unwrap();
   fs.create_dir("/home/user/path").unwrap();
-  let settings =
-    initialize_settings_object(&[(String::from(FORCE_SETTING), Setting::Boolean(true))]);
+  let options = LinkDefaults {
+    force: true,
+    ..Default::default()
+  };
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/target2"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   action.execute()
@@ -404,16 +386,15 @@ fn link_resolves_symlink_target() -> Result<(), DotfilesError> {
   fs.create_dir("/home/user/target").unwrap();
   fs.symlink("/home/user/target", "/home/user/symlink")
     .unwrap();
-  let settings = initialize_settings_object(&[(
-    RESOLVE_SYMLINK_TARGET_SETTING.to_string(),
-    Setting::Boolean(true),
-  )]);
+  let options = LinkDefaults {
+    resolve_symlink_target: true,
+    ..Default::default()
+  };
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
     String::from("/home/user/symlink"),
-    &settings,
-    &default_settings(),
+    options,
     PathBuf::from("/home/user"),
   )?;
   action.execute().unwrap();
@@ -428,7 +409,7 @@ fn link_action_parsed_from_plain_link() -> Result<(), DotfilesError> {
   setup_fs(&fs)?;
   fs.create_file("/home/user/the_file", String::from("aaa").as_bytes())
     .unwrap();
-  let default_settings = Settings::new();
+  let default_settings = LinkDefaults::default();
   let yaml = read_test_yaml("directive/link/plain_link.yaml")
     .unwrap()
     .pop()
@@ -450,6 +431,27 @@ fn link_action_parsed_from_plain_link() -> Result<(), DotfilesError> {
 }
 
 #[test]
+fn link_action_rejects_invalid_boolean_option_instead_of_falling_back() {
+  let fs = FakeFileSystem::new();
+  let docs = StrictYamlLoader::load_from_str(
+    "\
+path: ~/a_link
+target: the_file
+force: not_a_bool
+",
+  )
+  .unwrap();
+  let err = dotfiles_actions::link::parse_action(
+    fs,
+    &LinkDefaults::default(),
+    &docs[0],
+    &PathBuf::from("/home/user"),
+  )
+  .unwrap_err();
+  assert!(err.is_wrong_yaml());
+}
+
+#[test]
 fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
 
@@ -458,8 +460,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
     fs.clone(),
     String::from("~/a_link"),
     String::from("the_file"),
-    &Settings::new(),
-    &default_settings(),
+    LinkDefaults::default(),
     PathBuf::from("/home/user"),
   )?;
   assert_eq!(
@@ -472,27 +473,18 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
   );
 
   // Force + create_parent_dirs + ignore_missing_target + resolve_symlink_target
-  let full_settings = initialize_settings_object(&[
-    (FORCE_SETTING.to_owned(), Setting::Boolean(true)),
-    (
-      CREATE_PARENT_DIRS_SETTING.to_owned(),
-      Setting::Boolean(true),
-    ),
-    (
-      IGNORE_MISSING_TARGET_SETTING.to_owned(),
-      Setting::Boolean(true),
-    ),
-    (
-      RESOLVE_SYMLINK_TARGET_SETTING.to_owned(),
-      Setting::Boolean(true),
-    ),
-  ]);
+  let full_options = LinkDefaults {
+    force: true,
+    create_parent_dirs: true,
+    ignore_missing_target: true,
+    resolve_symlink_target: true,
+    ..Default::default()
+  };
   let full = FakeLinkAction::new(
     fs.clone(),
     String::from("~/sub/a_link"),
     String::from("/tmp/sym"),
-    &full_settings,
-    &default_settings(),
+    full_options,
     PathBuf::from("/home/user"),
   )?;
   assert_eq!(
@@ -506,19 +498,16 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
   );
 
   // Relink only
-  let relink_settings = initialize_settings_object(&[
-    (RELINK_SETTING.to_owned(), Setting::Boolean(true)),
-    (
-      IGNORE_MISSING_TARGET_SETTING.to_owned(),
-      Setting::Boolean(true),
-    ),
-  ]);
+  let relink_options = LinkDefaults {
+    relink: true,
+    ignore_missing_target: true,
+    ..Default::default()
+  };
   let relink = FakeLinkAction::new(
     fs,
     String::from("/tmp/link"),
     String::from("/tmp/target"),
-    &relink_settings,
-    &default_settings(),
+    relink_options,
     PathBuf::from("/home/user"),
   )?;
   assert_eq!(

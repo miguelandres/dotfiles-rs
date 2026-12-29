@@ -22,22 +22,68 @@
 use std::path::{Path, PathBuf};
 
 #[cfg(target_os = "linux")]
-use dotfiles_actions::apt::AptAction;
+use dotfiles_actions::apt::{AptAction, AptDefaults};
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-use dotfiles_actions::brew::BrewAction;
-use dotfiles_actions::create::NativeCreateAction;
-use dotfiles_actions::exec::ExecAction;
+use dotfiles_actions::brew::{BrewAction, BrewDefaults};
+use dotfiles_actions::create::{CreateDefaults, NativeCreateAction};
+use dotfiles_actions::exec::{ExecAction, ExecDefaults};
 use dotfiles_actions::filesystem::OsFileSystem;
 #[cfg(unix)]
-use dotfiles_actions::link::NativeLinkAction;
+use dotfiles_actions::link::{LinkDefaults, NativeLinkAction};
 
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::path::relative_path;
-use dotfiles_core::yaml_util::{map_yaml_array, parse_context_defaults};
-use dotfiles_core::{Action, Settings};
+use dotfiles_core::yaml_util::{map_yaml_array, process_yaml_hash_until_first_err};
+use dotfiles_core::Action;
 use strict_yaml_rust::StrictYaml;
 
 use crate::context::{Context, ScriptBuilder};
+
+/// Typed default settings for all action types within a [`Context`].
+#[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
+pub struct ContextDefaults {
+  /// Default settings for `apt` actions.
+  #[cfg(target_os = "linux")]
+  pub apt: AptDefaults,
+  /// Default settings for `brew` actions.
+  #[cfg(any(target_os = "linux", target_os = "macos"))]
+  pub brew: BrewDefaults,
+  /// Default settings for `create` actions.
+  pub create: CreateDefaults,
+  /// Default settings for `exec` actions.
+  pub exec: ExecDefaults,
+  /// Default settings for `link` actions.
+  #[cfg(unix)]
+  pub link: LinkDefaults,
+}
+
+impl ContextDefaults {
+  /// Merges default overrides from a `defaults` YAML hash into `self`, preserving any inherited
+  /// defaults that are not overridden.
+  pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
+    process_yaml_hash_until_first_err(yaml, |action_type, defaults_yaml| {
+      match action_type.as_str() {
+        #[cfg(target_os = "linux")]
+        "apt" => self.apt.apply_yaml(defaults_yaml),
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        "brew" => self.brew.apply_yaml(defaults_yaml),
+        "create" => self.create.apply_yaml(defaults_yaml),
+        "exec" => self.exec.apply_yaml(defaults_yaml),
+        #[cfg(unix)]
+        "link" => self.link.apply_yaml(defaults_yaml),
+        "subconfig" => process_yaml_hash_until_first_err(defaults_yaml, |setting_name, _| {
+          Err(DotfilesError::from(
+            format!(
+              "Action type `subconfig` could not parse settings, unknown setting: {setting_name}"
+            ),
+            ErrorType::InconsistentConfigurationError,
+          ))
+        }),
+        _ => Err(unknown_action_type_error(&action_type)),
+      }
+    })
+  }
+}
 
 /// A parsed step in a dotfiles configuration file.
 pub enum Step {
@@ -126,30 +172,10 @@ impl Step {
     }
   }
 
-  /// Parses default overrides for the named action type from a `defaults` YAML section.
-  pub fn parse_defaults(
-    action_type: &str,
-    defaults_yaml: &StrictYaml,
-  ) -> Result<Settings, DotfilesError> {
-    let default_settings = match action_type {
-      #[cfg(target_os = "linux")]
-      "apt" => dotfiles_actions::apt::default_settings(),
-      #[cfg(any(target_os = "linux", target_os = "macos"))]
-      "brew" => dotfiles_actions::brew::default_settings(),
-      "create" => dotfiles_actions::create::default_settings(),
-      "exec" => dotfiles_actions::exec::default_settings(),
-      #[cfg(unix)]
-      "link" => dotfiles_actions::link::default_settings(),
-      "subconfig" => Settings::new(),
-      _ => return Err(unknown_action_type_error(action_type)),
-    };
-    parse_context_defaults(action_type, &default_settings, defaults_yaml)
-  }
-
   /// Parses a list of steps for the named action type from a `steps` YAML entry.
   pub fn parse_list(
     action_type: &str,
-    context_settings: &Settings,
+    defaults: &ContextDefaults,
     steps_yaml: &StrictYaml,
     context: &Context,
   ) -> Result<Vec<Step>, DotfilesError> {
@@ -166,31 +192,28 @@ impl Step {
 
     match action_type {
       #[cfg(target_os = "linux")]
-      "apt" => dotfiles_actions::apt::parse_action_list(context_settings, steps_yaml, current_dir)
+      "apt" => dotfiles_actions::apt::parse_action_list(&defaults.apt, steps_yaml, current_dir)
         .map(|list| list.into_iter().map(Step::Apt).collect()),
       #[cfg(any(target_os = "linux", target_os = "macos"))]
-      "brew" => {
-        dotfiles_actions::brew::parse_action_list(context_settings, steps_yaml, current_dir)
-          .map(|list| list.into_iter().map(Step::Brew).collect())
-      }
+      "brew" => dotfiles_actions::brew::parse_action_list(&defaults.brew, steps_yaml, current_dir)
+        .map(|list| list.into_iter().map(Step::Brew).collect()),
       "create" => map_yaml_array(steps_yaml, |yaml_item| {
         dotfiles_actions::create::parse_action::<OsFileSystem>(
           OsFileSystem::default(),
-          context_settings,
+          &defaults.create,
           yaml_item,
           current_dir,
         )
         .map(Step::Create)
       }),
       "exec" => map_yaml_array(steps_yaml, |yaml_item| {
-        dotfiles_actions::exec::parse_action(context_settings, yaml_item, current_dir)
-          .map(Step::Exec)
+        dotfiles_actions::exec::parse_action(&defaults.exec, yaml_item, current_dir).map(Step::Exec)
       }),
       #[cfg(unix)]
       "link" => map_yaml_array(steps_yaml, |yaml_item| {
         dotfiles_actions::link::parse_action::<OsFileSystem>(
           OsFileSystem::default(),
-          context_settings,
+          &defaults.link,
           yaml_item,
           current_dir,
         )

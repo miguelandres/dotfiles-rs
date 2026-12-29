@@ -23,8 +23,8 @@
 
 use std::{env, path::PathBuf};
 
-use dotfiles_actions::exec::ExecAction;
-use dotfiles_core::{action::Action, error::DotfilesError, settings::Settings};
+use dotfiles_actions::exec::{ExecAction, ExecDefaults};
+use dotfiles_core::{action::Action, error::DotfilesError};
 
 use crate::utils::{check_action_fail, read_test_yaml};
 
@@ -86,7 +86,7 @@ fn exec_succeeds() -> Result<(), DotfilesError> {
 
 #[test]
 fn parse_list_of_execs() -> Result<(), DotfilesError> {
-  let default_settings = Settings::new();
+  let default_settings = ExecDefaults::default();
   let yaml = read_test_yaml("directive/exec/exec_list.yaml")
     .unwrap()
     .pop()

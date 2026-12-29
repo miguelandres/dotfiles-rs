@@ -23,8 +23,8 @@
 
 use std::{env, path::PathBuf};
 
-use dotfiles_actions::create::FakeCreateAction;
-use dotfiles_core::{action::Action, error::DotfilesError, settings::Settings};
+use dotfiles_actions::create::{CreateDefaults, FakeCreateAction};
+use dotfiles_core::{action::Action, error::DotfilesError};
 use filesystem::{FakeFileSystem, FileSystem};
 
 use crate::utils::{check_action_fail, read_test_yaml, setup_fs};
@@ -172,7 +172,7 @@ fn force_create_dir_fails_on_readonly_dir() -> Result<(), DotfilesError> {
 fn create_action_parsed_from_single_dir_name() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs)?;
-  let default_settings = Settings::new();
+  let default_settings = CreateDefaults::default();
   let yaml = read_test_yaml("directive/create/plain_directory_name.yaml")
     .unwrap()
     .pop()
@@ -194,7 +194,7 @@ fn create_action_parsed_from_single_dir_name() -> Result<(), DotfilesError> {
 fn create_action_parsed_from_full_action() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs)?;
-  let default_settings = Settings::new();
+  let default_settings = CreateDefaults::default();
   let yaml = read_test_yaml("directive/create/full_action.yaml")
     .unwrap()
     .pop()

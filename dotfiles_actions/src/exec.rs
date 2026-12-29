@@ -24,9 +24,7 @@
 use std::path::Path;
 
 use dotfiles_core::action::SKIP_IN_CI_SETTING;
-use dotfiles_core::error::execution_error;
-use dotfiles_core::error::DotfilesError;
-use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
+use dotfiles_core::error::{execution_error, DotfilesError, ErrorType};
 use dotfiles_core::shell::shell_escape;
 use dotfiles_core::{yaml_util, Action};
 use getset::{CopyGetters, Getters};
@@ -40,12 +38,33 @@ pub const COMMAND_SETTING: &str = "cmd";
 /// Optional description for the command to run
 pub const DESCRIPTION_SETTING: &str = "description";
 
-/// Default settings for the Exec action.
-pub fn default_settings() -> Settings {
-  initialize_settings_object(&[
-    (ECHO_SETTING.to_owned(), Setting::Boolean(false)),
-    (SKIP_IN_CI_SETTING.to_owned(), Setting::Boolean(false)),
-  ])
+/// Default settings for [`ExecAction`].
+#[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
+pub struct ExecDefaults {
+  /// Prints the command before running it.
+  pub echo: bool,
+  /// Skips actions if running in a CI environment.
+  pub skip_in_ci: bool,
+}
+
+impl ExecDefaults {
+  /// Applies default overrides from a YAML hash.
+  pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
+    yaml_util::process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
+      ECHO_SETTING => {
+        self.echo = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      SKIP_IN_CI_SETTING => {
+        self.skip_in_ci = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      _ => Err(DotfilesError::from(
+        format!("Action type `exec` could not parse settings, unknown setting: {key}"),
+        ErrorType::InconsistentConfigurationError,
+      )),
+    })
+  }
 }
 
 /// [ExecAction] executes a command in the shell.
@@ -146,29 +165,26 @@ impl Action for ExecAction {
   }
 }
 
-/// Static parsing function to build an ExecAction from YAML and settings context
+/// Static parsing function to build an ExecAction from YAML and defaults context
 pub fn parse_action(
-  settings: &Settings,
+  defaults: &ExecDefaults,
   yaml: &StrictYaml,
   current_dir: &Path,
 ) -> Result<ExecAction, DotfilesError> {
-  let defaults = default_settings();
-  ExecAction::new(
-    yaml_util::get_boolean_setting_from_yaml_or_context(
-      SKIP_IN_CI_SETTING,
-      yaml,
-      settings,
-      &defaults,
-    )?,
-    yaml_util::get_string_content_or_keyed_value(yaml, Some(COMMAND_SETTING))?,
-    yaml_util::get_string_setting_from_yaml_or_context(
-      DESCRIPTION_SETTING,
-      yaml,
-      settings,
-      &defaults,
-    )
-    .ok(),
-    yaml_util::get_boolean_setting_from_yaml_or_context(ECHO_SETTING, yaml, settings, &defaults)?,
-    current_dir,
-  )
+  if let StrictYaml::String(cmd) = yaml {
+    return ExecAction::new(
+      defaults.skip_in_ci,
+      cmd.clone(),
+      None,
+      defaults.echo,
+      current_dir,
+    );
+  }
+  let cmd = yaml_util::get_string_from_yaml_hash(COMMAND_SETTING, yaml)?;
+  let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
+    .unwrap_or(defaults.skip_in_ci);
+  let description = yaml_util::get_optional_string_from_yaml_hash(DESCRIPTION_SETTING, yaml)?;
+  let echo =
+    yaml_util::get_optional_boolean_from_yaml_hash(ECHO_SETTING, yaml)?.unwrap_or(defaults.echo);
+  ExecAction::new(skip_in_ci, cmd, description, echo, current_dir)
 }

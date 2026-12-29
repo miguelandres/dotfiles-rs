@@ -23,6 +23,5 @@
 
 #[cfg(unix)]
 mod path;
-mod settings;
 mod shell;
 mod yaml_util;

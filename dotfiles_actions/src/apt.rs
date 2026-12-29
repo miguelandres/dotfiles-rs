@@ -24,8 +24,7 @@
 
 #![cfg(unix)]
 use crate::install_command::InstallCommand;
-use dotfiles_core::error::DotfilesError;
-use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
+use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::yaml_util;
 use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
 use getset::Getters;
@@ -47,9 +46,27 @@ fn apt_install_command(items: &[String]) -> InstallCommand {
 /// The string that identifies the list of packages to install
 pub const PACKAGE_SETTING: &str = "package";
 
-/// Default settings for AptAction.
-pub fn default_settings() -> Settings {
-  initialize_settings_object(&[(SKIP_IN_CI_SETTING.to_owned(), Setting::Boolean(false))])
+/// Default settings for [`AptAction`].
+#[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
+pub struct AptDefaults {
+  /// Skips actions if running in a CI environment.
+  pub skip_in_ci: bool,
+}
+
+impl AptDefaults {
+  /// Applies default overrides from a YAML hash.
+  pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
+    yaml_util::process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
+      SKIP_IN_CI_SETTING => {
+        self.skip_in_ci = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      _ => Err(DotfilesError::from(
+        format!("Action type `apt` could not parse settings, unknown setting: {key}"),
+        ErrorType::InconsistentConfigurationError,
+      )),
+    })
+  }
 }
 
 /// [AptAction] Installs software using apt.
@@ -95,19 +112,14 @@ impl Action for AptAction {
   }
 }
 
-/// Static parsing function to build a list of AptActions from YAML and settings context
+/// Static parsing function to build a list of AptActions from YAML and defaults context
 pub fn parse_action_list(
-  settings: &Settings,
+  defaults: &AptDefaults,
   yaml: &StrictYaml,
   _current_dir: &Path,
 ) -> Result<Vec<AptAction>, DotfilesError> {
-  let defaults = default_settings();
-  let skip_in_ci = yaml_util::get_boolean_setting_from_yaml_or_context(
-    SKIP_IN_CI_SETTING,
-    yaml,
-    settings,
-    &defaults,
-  )?;
+  let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
+    .unwrap_or(defaults.skip_in_ci);
   let packages = yaml_util::get_optional_string_array_from_yaml_hash(PACKAGE_SETTING, yaml)?;
   Ok(vec![AptAction::new(skip_in_ci, packages)])
 }

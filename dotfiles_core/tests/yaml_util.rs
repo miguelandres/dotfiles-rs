@@ -21,155 +21,87 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-extern crate strict_yaml_rust;
-
-use dotfiles_core::{
-  error::DotfilesError, settings::initialize_settings_object, yaml_util::*, Setting, Settings,
-};
+use dotfiles_core::{error::DotfilesError, yaml_util::*};
 use strict_yaml_rust::{StrictYaml, StrictYamlLoader};
 
-const YAML_STRING: &str = "
-- create:
-    - /home/user/somedir";
-
-const YAML_HASH: &str = "
-- create:
-    - dir: /home/user/somedir";
-const YAML_HASH_WITHOUT_EXPECTED_KEY: &str = "
-- create:
-    - what: /home/user/somedir";
+#[test]
+fn parse_boolean_succeeds_and_rejects_invalid_values() -> Result<(), DotfilesError> {
+  assert!(parse_as_boolean(&StrictYaml::String("true".into()))?);
+  assert!(!parse_as_boolean(&StrictYaml::String("false".into()))?);
+  assert!(parse_as_boolean(&StrictYaml::String("not_a_bool".into()))
+    .unwrap_err()
+    .is_wrong_yaml());
+  assert!(parse_as_boolean(&StrictYaml::Array(vec![]))
+    .unwrap_err()
+    .is_wrong_yaml());
+  Ok(())
+}
 
 #[test]
-fn gets_bare_string_successfully() -> Result<(), DotfilesError> {
-  let docs = StrictYamlLoader::load_from_str(YAML_STRING).unwrap();
-  let doc = &docs[0];
-  let list = &doc[0]["create"][0];
+fn parse_string_succeeds_and_rejects_non_string() -> Result<(), DotfilesError> {
   assert_eq!(
-    "/home/user/somedir",
-    get_string_content_or_keyed_value(list, None)?
+    parse_as_string(&StrictYaml::String("hello".into()))?,
+    "hello"
   );
+  assert!(parse_as_string(&StrictYaml::Array(vec![]))
+    .unwrap_err()
+    .is_wrong_yaml());
+  Ok(())
+}
+
+#[test]
+fn optional_boolean_returns_none_when_missing_and_errors_on_wrong_type() -> Result<(), DotfilesError>
+{
+  let docs = StrictYamlLoader::load_from_str(
+    "\
+valid: true
+invalid: banana
+not_scalar:
+  - a
+",
+  )
+  .unwrap();
+  let hash = &docs[0];
+
   assert_eq!(
-    "/home/user/somedir",
-    get_string_content_or_keyed_value(list, Some("dir"))?
+    get_optional_boolean_from_yaml_hash("valid", hash)?,
+    Some(true)
+  );
+  assert_eq!(get_optional_boolean_from_yaml_hash("missing", hash)?, None);
+  assert!(get_optional_boolean_from_yaml_hash("invalid", hash)
+    .unwrap_err()
+    .is_wrong_yaml());
+  assert!(get_optional_boolean_from_yaml_hash("not_scalar", hash)
+    .unwrap_err()
+    .is_wrong_yaml());
+  assert!(
+    get_optional_boolean_from_yaml_hash("valid", &StrictYaml::String("x".into()))
+      .unwrap_err()
+      .is_wrong_yaml()
   );
   Ok(())
 }
+
 #[test]
-fn gets_string_in_hash_successfully() -> Result<(), DotfilesError> {
-  let docs = StrictYamlLoader::load_from_str(YAML_HASH).unwrap();
-  let doc = &docs[0];
-  let list = &doc[0]["create"][0];
+fn optional_string_returns_none_when_missing_and_errors_on_wrong_type() -> Result<(), DotfilesError>
+{
+  let docs = StrictYamlLoader::load_from_str(
+    "\
+valid: hello
+not_scalar:
+  - a
+",
+  )
+  .unwrap();
+  let hash = &docs[0];
+
   assert_eq!(
-    "/home/user/somedir",
-    get_string_content_or_keyed_value(list, Some("dir"))?
+    get_optional_string_from_yaml_hash("valid", hash)?,
+    Some("hello".to_owned())
   );
+  assert_eq!(get_optional_string_from_yaml_hash("missing", hash)?, None);
+  assert!(get_optional_string_from_yaml_hash("not_scalar", hash)
+    .unwrap_err()
+    .is_wrong_yaml());
   Ok(())
-}
-#[test]
-#[should_panic]
-fn fails_to_get_string_in_hash_when_no_key_was_provided() {
-  let docs = StrictYamlLoader::load_from_str(YAML_HASH).unwrap();
-  let doc = &docs[0];
-  let list = &doc[0]["create"][0];
-  get_string_content_or_keyed_value(list, None).unwrap();
-}
-
-#[test]
-#[should_panic]
-fn fails_to_get_string_in_hash_when_without_correct_key() {
-  let docs = StrictYamlLoader::load_from_str(YAML_HASH_WITHOUT_EXPECTED_KEY).unwrap();
-  let doc = &docs[0];
-  let list = &doc[0]["create"][0];
-  get_string_content_or_keyed_value(list, None).unwrap();
-}
-
-const BOOLEAN_SETTING: &str = "boolean";
-const STRING_SETTING: &str = "string";
-const INT_SETTING: &str = "int";
-
-fn default_settings() -> Settings {
-  initialize_settings_object(&[
-    (BOOLEAN_SETTING.to_owned(), Setting::Boolean(false)),
-    (STRING_SETTING.to_owned(), Setting::String(String::new())),
-    (INT_SETTING.to_owned(), Setting::Integer(0)),
-  ])
-}
-
-#[test]
-fn directive_fails_unknown_setting() {
-  let mut map: strict_yaml_rust::strict_yaml::Hash = Default::default();
-  map.insert(
-    StrictYaml::from_str("unknown"),
-    StrictYaml::from_str("value"),
-  );
-  let yaml = StrictYaml::Hash(map);
-  assert!(
-    parse_context_defaults("parse_test", &default_settings(), &yaml)
-      .unwrap_err()
-      .is_inconsistent_config()
-  );
-}
-
-#[test]
-fn directive_fails_parsing_setting_with_wrong_type() {
-  let mut map: strict_yaml_rust::strict_yaml::Hash = Default::default();
-  map.insert(
-    StrictYaml::from_str(BOOLEAN_SETTING),
-    StrictYaml::from_str("some"),
-  );
-  let yaml = StrictYaml::Hash(map);
-  assert!(
-    parse_context_defaults("parse_test", &default_settings(), &yaml)
-      .unwrap_err()
-      .is_wrong_yaml()
-  );
-}
-
-#[test]
-fn directive_fails_parsing_context_defaults_when_not_hash() {
-  let yaml = StrictYaml::String("some".into());
-  assert!(
-    parse_context_defaults("parse_test", &default_settings(), &yaml)
-      .unwrap_err()
-      .is_wrong_yaml()
-  );
-}
-
-#[test]
-fn directive_fails_parsing_context_defaults_hash_not_string_keyed() {
-  let mut map: strict_yaml_rust::strict_yaml::Hash = Default::default();
-  map.insert(StrictYaml::BadValue, StrictYaml::from_str("1"));
-  let yaml = StrictYaml::Hash(map);
-  assert!(
-    parse_context_defaults("parse_test", &default_settings(), &yaml)
-      .unwrap_err()
-      .is_wrong_yaml()
-  );
-}
-
-#[test]
-fn directive_succeeds_parsing_context_defaults() {
-  let mut map: strict_yaml_rust::strict_yaml::Hash = Default::default();
-  map.insert(
-    StrictYaml::from_str(STRING_SETTING),
-    StrictYaml::from_str(STRING_SETTING),
-  );
-  map.insert(
-    StrictYaml::from_str(BOOLEAN_SETTING),
-    StrictYaml::from_str("true"),
-  );
-  map.insert(StrictYaml::from_str(INT_SETTING), StrictYaml::from_str("1"));
-  let yaml = StrictYaml::Hash(map);
-  let settings = parse_context_defaults("parse_test", &default_settings(), &yaml).unwrap();
-
-  assert_eq!(
-    &Setting::String(STRING_SETTING.into()),
-    settings.get(STRING_SETTING).unwrap()
-  );
-  assert_eq!(
-    &Setting::Boolean(true),
-    settings.get(BOOLEAN_SETTING).unwrap()
-  );
-
-  assert_eq!(&Setting::Integer(1), settings.get(INT_SETTING).unwrap());
 }

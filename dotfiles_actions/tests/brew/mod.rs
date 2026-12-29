@@ -24,13 +24,14 @@ use std::path::PathBuf;
 
 use crate::utils::read_test_yaml;
 
+use dotfiles_actions::brew::BrewDefaults;
 #[cfg(target_os = "macos")]
 use dotfiles_actions::brew::{mas_install_command, MacAppStoreItem};
-use dotfiles_core::{error::DotfilesError, settings::Settings, Action};
+use dotfiles_core::{error::DotfilesError, Action};
 
 #[test]
 fn brew_action_force_casks_parsed() -> Result<(), DotfilesError> {
-  let default_settings = Settings::new();
+  let default_settings = BrewDefaults::default();
   let yaml = read_test_yaml("directive/brew/force_casks.yaml")
     .unwrap()
     .pop()
@@ -60,7 +61,7 @@ fn brew_action_force_casks_parsed() -> Result<(), DotfilesError> {
 
 #[test]
 fn brew_action_adopt_casks_parsed() -> Result<(), DotfilesError> {
-  let default_settings = Settings::new();
+  let default_settings = BrewDefaults::default();
   let yaml = read_test_yaml("directive/brew/adopt_casks.yaml")
     .unwrap()
     .pop()
@@ -91,7 +92,7 @@ fn brew_action_adopt_casks_parsed() -> Result<(), DotfilesError> {
 #[cfg(target_os = "macos")]
 #[test]
 fn brew_action_with_mas_parsed() -> Result<(), DotfilesError> {
-  let default_settings = Settings::new();
+  let default_settings = BrewDefaults::default();
   let yaml = read_test_yaml("directive/brew/with_mas.yaml")
     .unwrap()
     .pop()
@@ -127,7 +128,7 @@ fn brew_action_with_mas_parsed() -> Result<(), DotfilesError> {
 
 #[test]
 fn brew_action_auto_trust_taps_parsed() -> Result<(), DotfilesError> {
-  let default_settings = Settings::new();
+  let default_settings = BrewDefaults::default();
   let yaml = read_test_yaml("directive/brew/auto_trust_taps.yaml")
     .unwrap()
     .pop()
@@ -175,7 +176,7 @@ fn mac_app_store_command_construction() {
 
 #[test]
 fn brew_action_generates_script() -> Result<(), DotfilesError> {
-  let default_settings = Settings::new();
+  let default_settings = BrewDefaults::default();
   let yaml = read_test_yaml("directive/brew/auto_trust_taps.yaml")
     .unwrap()
     .pop()
@@ -207,7 +208,7 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
 #[cfg(target_os = "macos")]
 #[test]
 fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), DotfilesError> {
-  let default_settings = Settings::new();
+  let default_settings = BrewDefaults::default();
   let yaml = read_test_yaml("directive/brew/with_mas.yaml")
     .unwrap()
     .pop()

@@ -27,7 +27,7 @@
 //! so far).
 //!
 //! The framework parses configuration from the configuration source,
-//! applies default [settings] if necessary, and builds actions that can be executed.
+//! applies default settings if necessary, and builds actions that can be executed.
 //!
 //! The base traits and helper functions for these building blocks can be found in the
 //! [action] and [yaml_util] modules.
@@ -35,10 +35,7 @@ pub mod action;
 pub mod error;
 pub mod exec_wrapper;
 pub mod path;
-pub mod settings;
 pub mod shell;
 pub mod yaml_util;
 
 pub use action::Action;
-pub use settings::Setting;
-pub use settings::Settings;

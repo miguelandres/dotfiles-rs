@@ -25,10 +25,11 @@
 #![cfg(unix)]
 use crate::install_command::InstallCommand;
 use dotfiles_core::error::{DotfilesError, ErrorType};
-use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
+#[cfg(target_os = "macos")]
+use dotfiles_core::yaml_util::{fold_hash_until_first_err, process_value_from_yaml_hash};
 use dotfiles_core::yaml_util::{
-  fold_hash_until_first_err, get_boolean_setting_from_yaml_or_context,
-  get_optional_string_array_from_yaml_hash, process_value_from_yaml_hash,
+  get_optional_boolean_from_yaml_hash, get_optional_string_array_from_yaml_hash, parse_as_boolean,
+  process_yaml_hash_until_first_err,
 };
 use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
 use getset::{CopyGetters, Getters};
@@ -138,14 +139,45 @@ pub const FORMULA_SETTING: &str = "formula";
 /// The string that identifies the list of casks to install
 pub const CASK_SETTING: &str = "cask";
 
-/// Default settings for the Brew action.
-pub fn default_settings() -> Settings {
-  initialize_settings_object(&[
-    (FORCE_CASKS_SETTING.to_owned(), Setting::Boolean(false)),
-    (ADOPT_CASKS_SETTING.to_owned(), Setting::Boolean(false)),
-    (AUTO_TRUST_TAPS_SETTING.to_owned(), Setting::Boolean(false)),
-    (SKIP_IN_CI_SETTING.to_owned(), Setting::Boolean(false)),
-  ])
+/// Default settings for [`BrewAction`].
+#[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
+pub struct BrewDefaults {
+  /// Passes `--force` to `brew install --cask`.
+  pub force_casks: bool,
+  /// Passes `--adopt` to `brew install --cask`.
+  pub adopt_casks: bool,
+  /// Automatically runs `brew trust` on custom taps.
+  pub auto_trust_taps: bool,
+  /// Skips actions if running in a CI environment.
+  pub skip_in_ci: bool,
+}
+
+impl BrewDefaults {
+  /// Applies default overrides from a YAML hash.
+  pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
+    process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
+      FORCE_CASKS_SETTING => {
+        self.force_casks = parse_as_boolean(value)?;
+        Ok(())
+      }
+      ADOPT_CASKS_SETTING => {
+        self.adopt_casks = parse_as_boolean(value)?;
+        Ok(())
+      }
+      AUTO_TRUST_TAPS_SETTING => {
+        self.auto_trust_taps = parse_as_boolean(value)?;
+        Ok(())
+      }
+      SKIP_IN_CI_SETTING => {
+        self.skip_in_ci = parse_as_boolean(value)?;
+        Ok(())
+      }
+      _ => Err(DotfilesError::from(
+        format!("Action type `brew` could not parse settings, unknown setting: {key}"),
+        ErrorType::InconsistentConfigurationError,
+      )),
+    })
+  }
 }
 
 /// [BrewAction] Installs software using homebrew.
@@ -265,37 +297,20 @@ impl Action for BrewAction {
   }
 }
 
-/// Static parsing function to build a list of BrewActions from YAML and settings context
+/// Static parsing function to build a list of BrewActions from YAML and defaults context
 pub fn parse_action_list(
-  context_settings: &Settings,
+  defaults: &BrewDefaults,
   yaml: &StrictYaml,
   _current_dir: &Path,
 ) -> Result<Vec<BrewAction>, DotfilesError> {
-  let defaults = default_settings();
-  let force_casks = get_boolean_setting_from_yaml_or_context(
-    FORCE_CASKS_SETTING,
-    yaml,
-    context_settings,
-    &defaults,
-  )?;
-  let adopt_casks = get_boolean_setting_from_yaml_or_context(
-    ADOPT_CASKS_SETTING,
-    yaml,
-    context_settings,
-    &defaults,
-  )?;
-  let auto_trust_taps = get_boolean_setting_from_yaml_or_context(
-    AUTO_TRUST_TAPS_SETTING,
-    yaml,
-    context_settings,
-    &defaults,
-  )?;
-  let skip_in_ci = get_boolean_setting_from_yaml_or_context(
-    SKIP_IN_CI_SETTING,
-    yaml,
-    context_settings,
-    &defaults,
-  )?;
+  let force_casks =
+    get_optional_boolean_from_yaml_hash(FORCE_CASKS_SETTING, yaml)?.unwrap_or(defaults.force_casks);
+  let adopt_casks =
+    get_optional_boolean_from_yaml_hash(ADOPT_CASKS_SETTING, yaml)?.unwrap_or(defaults.adopt_casks);
+  let auto_trust_taps = get_optional_boolean_from_yaml_hash(AUTO_TRUST_TAPS_SETTING, yaml)?
+    .unwrap_or(defaults.auto_trust_taps);
+  let skip_in_ci =
+    get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?.unwrap_or(defaults.skip_in_ci);
   let taps = get_optional_string_array_from_yaml_hash(TAP_SETTING, yaml)?;
   let formulae = get_optional_string_array_from_yaml_hash(FORMULA_SETTING, yaml)?;
   let casks = get_optional_string_array_from_yaml_hash(CASK_SETTING, yaml)?;

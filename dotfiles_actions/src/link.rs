@@ -27,11 +27,10 @@ use dotfiles_core::error::DotfilesError;
 use dotfiles_core::error::ErrorType;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::path::process_home_dir_in_path;
-use dotfiles_core::settings::{initialize_settings_object, Setting, Settings};
 use dotfiles_core::shell::{
   shell_escape_relative_parent_path, shell_escape_relative_path, shell_escape_runtime_absolute_path,
 };
-use dotfiles_core::yaml_util::{self, get_boolean_setting_from_context};
+use dotfiles_core::yaml_util;
 use dotfiles_core::{action::SKIP_IN_CI_SETTING, Action};
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
@@ -64,25 +63,57 @@ pub const IGNORE_MISSING_TARGET_SETTING: &str = "ignore_missing_target";
 /// Resolves the target if it is a symlink and uses the final target file as the target.
 pub const RESOLVE_SYMLINK_TARGET_SETTING: &str = "resolve_symlink_target";
 
-/// Initialize the defaults for the LinkAction.
-pub fn default_settings() -> Settings {
-  initialize_settings_object(&[
-    (FORCE_SETTING.to_owned(), Setting::Boolean(false)),
-    (RELINK_SETTING.to_owned(), Setting::Boolean(false)),
-    (
-      CREATE_PARENT_DIRS_SETTING.to_owned(),
-      Setting::Boolean(false),
-    ),
-    (
-      IGNORE_MISSING_TARGET_SETTING.to_owned(),
-      Setting::Boolean(false),
-    ),
-    (
-      RESOLVE_SYMLINK_TARGET_SETTING.to_owned(),
-      Setting::Boolean(false),
-    ),
-    (SKIP_IN_CI_SETTING.to_owned(), Setting::Boolean(false)),
-  ])
+/// Default settings for [`LinkAction`].
+#[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
+pub struct LinkDefaults {
+  /// Replaces any existing file, directory, or symlink at the destination path.
+  pub force: bool,
+  /// Recreates an existing symlink at the destination path (when `force` is `false`).
+  pub relink: bool,
+  /// Creates parent directories if they do not exist already.
+  pub create_parent_dirs: bool,
+  /// Succeeds even if the target does not exist.
+  pub ignore_missing_target: bool,
+  /// Resolves symlink targets to their concrete destination.
+  pub resolve_symlink_target: bool,
+  /// Skips actions if running in a CI environment.
+  pub skip_in_ci: bool,
+}
+
+impl LinkDefaults {
+  /// Applies default overrides from a YAML hash.
+  pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
+    yaml_util::process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
+      FORCE_SETTING => {
+        self.force = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      RELINK_SETTING => {
+        self.relink = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      CREATE_PARENT_DIRS_SETTING => {
+        self.create_parent_dirs = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      IGNORE_MISSING_TARGET_SETTING => {
+        self.ignore_missing_target = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      RESOLVE_SYMLINK_TARGET_SETTING => {
+        self.resolve_symlink_target = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      SKIP_IN_CI_SETTING => {
+        self.skip_in_ci = yaml_util::parse_as_boolean(value)?;
+        Ok(())
+      }
+      _ => Err(DotfilesError::from(
+        format!("Action type `link` could not parse settings, unknown setting: {key}"),
+        ErrorType::InconsistentConfigurationError,
+      )),
+    })
+  }
 }
 
 /// [LinkAction] creates a new symlink `path` that points to `target`.
@@ -133,40 +164,23 @@ pub type FakeLinkAction = LinkAction<FakeFileSystem>;
 
 impl<F: FileSystem + UnixFileSystem> LinkAction<F> {
   /// Constructs a new [LinkAction]
-  #[allow(clippy::too_many_arguments)]
   pub fn new(
     fs: F,
     path: String,
     target: String,
-    context_settings: &'_ Settings,
-    defaults: &'_ Settings,
+    options: LinkDefaults,
     current_dir: PathBuf,
   ) -> Result<Self, DotfilesError> {
-    let relink =
-      get_boolean_setting_from_context(RELINK_SETTING, context_settings, defaults).unwrap();
-    let force =
-      get_boolean_setting_from_context(FORCE_SETTING, context_settings, defaults).unwrap();
-    let create_parent_dirs =
-      get_boolean_setting_from_context(CREATE_PARENT_DIRS_SETTING, context_settings, defaults)
-        .unwrap();
-    let ignore_missing_target =
-      get_boolean_setting_from_context(IGNORE_MISSING_TARGET_SETTING, context_settings, defaults)
-        .unwrap();
-    let resolve_symlink_target =
-      get_boolean_setting_from_context(RESOLVE_SYMLINK_TARGET_SETTING, context_settings, defaults)
-        .unwrap();
-    let skip_in_ci =
-      get_boolean_setting_from_context(SKIP_IN_CI_SETTING, context_settings, defaults).unwrap();
     let action = Self {
-      skip_in_ci,
+      skip_in_ci: options.skip_in_ci,
       fs,
       path,
       target,
-      relink,
-      force,
-      create_parent_dirs,
-      ignore_missing_target,
-      resolve_symlink_target,
+      relink: options.relink,
+      force: options.force,
+      create_parent_dirs: options.create_parent_dirs,
+      ignore_missing_target: options.ignore_missing_target,
+      resolve_symlink_target: options.resolve_symlink_target,
       current_dir,
     };
     log::trace!("Creating new {:?}", action);
@@ -297,86 +311,18 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
   }
 }
 
-/// Static parsing function to build a LinkAction from YAML and settings context
-pub fn parse_action<F: FileSystem + UnixFileSystem + Clone>(
+/// Static parsing function to build a LinkAction from YAML and defaults context
+pub fn parse_action<F: FileSystem + UnixFileSystem>(
   fs: F,
-  settings: &Settings,
+  defaults: &LinkDefaults,
   yaml: &StrictYaml,
   current_directory: &Path,
 ) -> Result<LinkAction<F>, DotfilesError> {
-  parse_shortened_action(fs.clone(), settings, yaml, current_directory)
-    .or_else(|_| parse_full_action(fs, settings, yaml, current_directory))
-}
-
-fn parse_full_action<F: FileSystem + UnixFileSystem>(
-  fs: F,
-  context_settings: &Settings,
-  yaml: &StrictYaml,
-  current_dir: &Path,
-) -> Result<LinkAction<F>, DotfilesError> {
-  let defaults = default_settings();
-  let path = yaml_util::get_string_setting_from_yaml_or_context(
-    PATH_SETTING,
-    yaml,
-    context_settings,
-    &defaults,
-  )?;
-  let target = yaml_util::get_string_setting_from_yaml_or_context(
-    TARGET_SETTING,
-    yaml,
-    context_settings,
-    &defaults,
-  )?;
-  let action_settings: Result<Settings, DotfilesError> = defaults
-    .keys()
-    .map(|name| {
-      yaml_util::get_setting_from_yaml_hash_or_from_context(name, yaml, context_settings, &defaults)
-        .map(|setting| (name.to_owned(), setting))
-    })
-    .collect();
-
-  LinkAction::<F>::new(
-    fs,
-    path,
-    target,
-    &action_settings?,
-    &defaults,
-    current_dir.to_owned(),
-  )
-}
-
-fn parse_shortened_action<F: FileSystem + UnixFileSystem>(
-  fs: F,
-  context_settings: &Settings,
-  yaml: &StrictYaml,
-  current_dir: &Path,
-) -> Result<LinkAction<F>, DotfilesError> {
-  let defaults = default_settings();
   if let StrictYaml::Hash(hash) = yaml {
-    match hash.len() {
-      1 => {
-        if let (StrictYaml::String(path), StrictYaml::String(target)) = hash.front().unwrap() {
-          LinkAction::<F>::new(
-            fs,
-            path.clone(),
-            target.clone(),
-            context_settings,
-            &defaults,
-            current_dir.to_owned()
-          )
-        } else {
-          Err(DotfilesError::from_wrong_yaml(
-                      "StrictYaml passed to configure a short Link action is not a hash of string to string, cant parse".into(),
-                      yaml.to_owned(), StrictYaml::Hash(Default::default())))
-        }
-      }
-
-      x => Err(DotfilesError::from(
-        format!(
-          "StrictYaml passed to configure a short Link action is a hash with {x} values, must be just 1",),
-        ErrorType::InconsistentConfigurationError,
-      )),
+    if hash.len() == 1 {
+      return parse_shortened_action(fs, defaults, yaml, current_directory);
     }
+    parse_full_action(fs, defaults, yaml, current_directory)
   } else {
     Err(DotfilesError::from_wrong_yaml(
       "StrictYaml passed to configure a Link action is not a Hash".into(),
@@ -384,4 +330,64 @@ fn parse_shortened_action<F: FileSystem + UnixFileSystem>(
       StrictYaml::Hash(Default::default()),
     ))
   }
+}
+
+fn parse_full_action<F: FileSystem + UnixFileSystem>(
+  fs: F,
+  defaults: &LinkDefaults,
+  yaml: &StrictYaml,
+  current_dir: &Path,
+) -> Result<LinkAction<F>, DotfilesError> {
+  let path = yaml_util::get_string_from_yaml_hash(PATH_SETTING, yaml)?;
+  let target = yaml_util::get_string_from_yaml_hash(TARGET_SETTING, yaml)?;
+  let options = LinkDefaults {
+    force: yaml_util::get_optional_boolean_from_yaml_hash(FORCE_SETTING, yaml)?
+      .unwrap_or(defaults.force),
+    relink: yaml_util::get_optional_boolean_from_yaml_hash(RELINK_SETTING, yaml)?
+      .unwrap_or(defaults.relink),
+    create_parent_dirs: yaml_util::get_optional_boolean_from_yaml_hash(
+      CREATE_PARENT_DIRS_SETTING,
+      yaml,
+    )?
+    .unwrap_or(defaults.create_parent_dirs),
+    ignore_missing_target: yaml_util::get_optional_boolean_from_yaml_hash(
+      IGNORE_MISSING_TARGET_SETTING,
+      yaml,
+    )?
+    .unwrap_or(defaults.ignore_missing_target),
+    resolve_symlink_target: yaml_util::get_optional_boolean_from_yaml_hash(
+      RESOLVE_SYMLINK_TARGET_SETTING,
+      yaml,
+    )?
+    .unwrap_or(defaults.resolve_symlink_target),
+    skip_in_ci: yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
+      .unwrap_or(defaults.skip_in_ci),
+  };
+
+  LinkAction::new(fs, path, target, options, current_dir.to_owned())
+}
+
+fn parse_shortened_action<F: FileSystem + UnixFileSystem>(
+  fs: F,
+  defaults: &LinkDefaults,
+  yaml: &StrictYaml,
+  current_dir: &Path,
+) -> Result<LinkAction<F>, DotfilesError> {
+  if let StrictYaml::Hash(hash) = yaml {
+    if let Some((StrictYaml::String(path), StrictYaml::String(target))) = hash.front() {
+      return LinkAction::new(
+        fs,
+        path.clone(),
+        target.clone(),
+        *defaults,
+        current_dir.to_owned(),
+      );
+    }
+  }
+  Err(DotfilesError::from_wrong_yaml(
+    "StrictYaml passed to configure a short Link action is not a hash of string to string, cant parse"
+      .into(),
+    yaml.to_owned(),
+    StrictYaml::Hash(Default::default()),
+  ))
 }
