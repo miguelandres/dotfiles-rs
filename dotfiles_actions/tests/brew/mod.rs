@@ -32,7 +32,7 @@ use dotfiles_core::{error::DotfilesError, Action};
 #[test]
 fn brew_action_force_casks_parsed() -> Result<(), DotfilesError> {
   let default_settings = BrewDefaults::default();
-  let yaml = read_test_yaml("directive/brew/force_casks.yaml")
+  let yaml = read_test_yaml("actions/brew/force_casks.yaml")
     .unwrap()
     .pop()
     .unwrap();
@@ -62,7 +62,7 @@ fn brew_action_force_casks_parsed() -> Result<(), DotfilesError> {
 #[test]
 fn brew_action_adopt_casks_parsed() -> Result<(), DotfilesError> {
   let default_settings = BrewDefaults::default();
-  let yaml = read_test_yaml("directive/brew/adopt_casks.yaml")
+  let yaml = read_test_yaml("actions/brew/adopt_casks.yaml")
     .unwrap()
     .pop()
     .unwrap();
@@ -93,7 +93,7 @@ fn brew_action_adopt_casks_parsed() -> Result<(), DotfilesError> {
 #[test]
 fn brew_action_with_mas_parsed() -> Result<(), DotfilesError> {
   let default_settings = BrewDefaults::default();
-  let yaml = read_test_yaml("directive/brew/with_mas.yaml")
+  let yaml = read_test_yaml("actions/brew/with_mas.yaml")
     .unwrap()
     .pop()
     .unwrap();
@@ -129,7 +129,7 @@ fn brew_action_with_mas_parsed() -> Result<(), DotfilesError> {
 #[test]
 fn brew_action_auto_trust_taps_parsed() -> Result<(), DotfilesError> {
   let default_settings = BrewDefaults::default();
-  let yaml = read_test_yaml("directive/brew/auto_trust_taps.yaml")
+  let yaml = read_test_yaml("actions/brew/auto_trust_taps.yaml")
     .unwrap()
     .pop()
     .unwrap();
@@ -177,7 +177,7 @@ fn mac_app_store_command_construction() {
 #[test]
 fn brew_action_generates_script() -> Result<(), DotfilesError> {
   let default_settings = BrewDefaults::default();
-  let yaml = read_test_yaml("directive/brew/auto_trust_taps.yaml")
+  let yaml = read_test_yaml("actions/brew/auto_trust_taps.yaml")
     .unwrap()
     .pop()
     .unwrap();
@@ -209,7 +209,7 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
 #[test]
 fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), DotfilesError> {
   let default_settings = BrewDefaults::default();
-  let yaml = read_test_yaml("directive/brew/with_mas.yaml")
+  let yaml = read_test_yaml("actions/brew/with_mas.yaml")
     .unwrap()
     .pop()
     .unwrap();

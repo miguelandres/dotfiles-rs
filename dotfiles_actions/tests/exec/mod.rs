@@ -38,7 +38,7 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
     None,
     false,
     PathBuf::from("/").as_path(),
-  )?;
+  );
   action.check_conditions_and_execute()?;
 
   env::remove_var("TESTING_ONLY_FAKE_CI");
@@ -48,7 +48,7 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
     None,
     false,
     PathBuf::from("/").as_path(),
-  )?;
+  );
   check_action_fail(
     &action,
     "Action must fail since that dir should not exist, since the previous run should have skipped creation.".to_owned(),
@@ -65,7 +65,7 @@ fn failed_command_returns_error() -> Result<(), DotfilesError> {
     None,
     false,
     PathBuf::from("/").as_path(),
-  )?;
+  );
   check_action_fail(
     &action,
     "An error was expected when exit 1 was called but no error was returned".to_string(),
@@ -80,14 +80,14 @@ fn exec_succeeds() -> Result<(), DotfilesError> {
     None,
     false,
     PathBuf::from("/").as_path(),
-  )?;
+  );
   action.execute()
 }
 
 #[test]
 fn parse_list_of_execs() -> Result<(), DotfilesError> {
   let default_settings = ExecDefaults::default();
-  let yaml = read_test_yaml("directive/exec/exec_list.yaml")
+  let yaml = read_test_yaml("actions/exec/exec_list.yaml")
     .unwrap()
     .pop()
     .unwrap();
@@ -104,7 +104,7 @@ fn parse_list_of_execs() -> Result<(), DotfilesError> {
       None,
       false,
       &PathBuf::from("/home/user"),
-    )?
+    )
   );
   assert_eq!(
     actions[1],
@@ -114,7 +114,7 @@ fn parse_list_of_execs() -> Result<(), DotfilesError> {
       Some(String::from("waste some time")),
       true,
       &PathBuf::from("/home/user"),
-    )?
+    )
   );
   assert_eq!(
     actions[2],
@@ -124,7 +124,7 @@ fn parse_list_of_execs() -> Result<(), DotfilesError> {
       None,
       false,
       &PathBuf::from("/home/user"),
-    )?
+    )
   );
   Ok(())
 }
@@ -137,7 +137,7 @@ fn exec_action_generates_script() -> Result<(), DotfilesError> {
     Some("Say hello".into()),
     true,
     &PathBuf::from("/home/user"),
-  )?;
+  );
   assert_eq!(
     action.generate_script_with_conditions()?,
     vec![

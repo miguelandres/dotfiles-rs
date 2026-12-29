@@ -94,7 +94,7 @@ impl ExecAction {
     description: Option<String>,
     echo: bool,
     current_dir: &Path,
-  ) -> Result<Self, DotfilesError> {
+  ) -> Self {
     let full_command = format!(
       "cd \"{}\" && {}",
       current_dir.as_os_str().to_str().unwrap(),
@@ -108,7 +108,7 @@ impl ExecAction {
       echo,
     };
     log::trace!("Creating new {:?}", action);
-    Ok(action)
+    action
   }
 }
 
@@ -172,13 +172,13 @@ pub fn parse_action(
   current_dir: &Path,
 ) -> Result<ExecAction, DotfilesError> {
   if let StrictYaml::String(cmd) = yaml {
-    return ExecAction::new(
+    return Ok(ExecAction::new(
       defaults.skip_in_ci,
       cmd.clone(),
       None,
       defaults.echo,
       current_dir,
-    );
+    ));
   }
   let cmd = yaml_util::get_string_from_yaml_hash(COMMAND_SETTING, yaml)?;
   let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
@@ -186,5 +186,11 @@ pub fn parse_action(
   let description = yaml_util::get_optional_string_from_yaml_hash(DESCRIPTION_SETTING, yaml)?;
   let echo =
     yaml_util::get_optional_boolean_from_yaml_hash(ECHO_SETTING, yaml)?.unwrap_or(defaults.echo);
-  ExecAction::new(skip_in_ci, cmd, description, echo, current_dir)
+  Ok(ExecAction::new(
+    skip_in_ci,
+    cmd,
+    description,
+    echo,
+    current_dir,
+  ))
 }

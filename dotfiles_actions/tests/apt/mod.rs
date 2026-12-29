@@ -30,7 +30,7 @@ use dotfiles_core::{error::DotfilesError, Action};
 #[test]
 fn apt_action_parsed() -> Result<(), DotfilesError> {
   let default_settings = AptDefaults::default();
-  let yaml = read_test_yaml("directive/apt/plain_functional.yaml")
+  let yaml = read_test_yaml("actions/apt/plain_functional.yaml")
     .unwrap()
     .pop()
     .unwrap();

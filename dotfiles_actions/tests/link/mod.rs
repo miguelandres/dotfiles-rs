@@ -50,7 +50,7 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
     String::from("/home/user/target"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.check_conditions_and_execute()?;
   assert!(fs.get_symlink_src("/home/user/path").is_err());
 
@@ -76,7 +76,7 @@ fn convert_to_absolute() -> Result<(), DotfilesError> {
     String::from("target"),
     LinkDefaults::default(),
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.check_conditions_and_execute()?;
   assert_eq!(
     PathBuf::from("/home/user/target"),
@@ -99,7 +99,7 @@ fn handles_tildes() -> Result<(), DotfilesError> {
     String::from("/home/user/target"),
     LinkDefaults::default(),
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.check_conditions_and_execute()?;
   assert_eq!(
     PathBuf::from("/home/user/target"),
@@ -119,7 +119,7 @@ fn link_fails_on_nonexistent_path() -> Result<(), DotfilesError> {
     String::from("/home/user/target"),
     LinkDefaults::default(),
     PathBuf::from("/home/user"),
-  )?;
+  );
   check_action_fail(
     &action,
     format!(
@@ -145,7 +145,7 @@ fn link_succeeds_on_nonexistent_path_with_create_parent_dirs() -> Result<(), Dot
     String::from("/home/user/target"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.execute()
 }
 
@@ -161,7 +161,7 @@ fn link_fails_on_readonly_dir() -> Result<(), DotfilesError> {
     String::from("/home/user"),
     LinkDefaults::default(),
     PathBuf::from("/home/user"),
-  )?;
+  );
   check_action_fail(
     &action,
     format!(
@@ -181,7 +181,7 @@ fn link_fails_on_nonexistent_target() -> Result<(), DotfilesError> {
     String::from("/home/user/target"),
     LinkDefaults::default(),
     PathBuf::from("/home/user"),
-  )?;
+  );
   check_action_fail(
     &action,
     format!(
@@ -207,7 +207,7 @@ fn link_succeeds_on_nonexistent_target_if_ignoring_missing_target() -> Result<()
     String::from("/home/user/target"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.execute()
 }
 
@@ -224,7 +224,7 @@ fn link_fails_on_existing_link() -> Result<(), DotfilesError> {
     String::from("/home/user/target2"),
     LinkDefaults::default(),
     PathBuf::from("/home/user"),
-  )?;
+  );
   check_action_fail(
     &action,
     format!(
@@ -254,7 +254,7 @@ fn link_succeeds_on_existing_link_with_relink() -> Result<(), DotfilesError> {
     String::from("/home/user/target2"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.execute()
 }
 
@@ -275,7 +275,7 @@ fn link_fails_on_existing_file_with_relink() -> Result<(), DotfilesError> {
     String::from("/home/user/target2"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   check_action_fail(
     &action,
     format!(
@@ -304,7 +304,7 @@ fn link_fails_on_existing_dir_with_relink() -> Result<(), DotfilesError> {
     String::from("/home/user/target2"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   check_action_fail(
     &action,
     format!(
@@ -333,7 +333,7 @@ fn link_succeeds_on_existing_link_with_force() -> Result<(), DotfilesError> {
     String::from("/home/user/target2"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.execute()
 }
 
@@ -354,7 +354,7 @@ fn link_fails_on_existing_file_with_force() -> Result<(), DotfilesError> {
     String::from("/home/user/target2"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.execute()
 }
 
@@ -375,7 +375,7 @@ fn link_fails_on_existing_dir_with_force() -> Result<(), DotfilesError> {
     String::from("/home/user/target2"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.execute()
 }
 
@@ -396,7 +396,7 @@ fn link_resolves_symlink_target() -> Result<(), DotfilesError> {
     String::from("/home/user/symlink"),
     options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   action.execute().unwrap();
   let source = fs.get_symlink_src("/home/user/path").unwrap();
   assert!(source == *"/home/user/target");
@@ -410,7 +410,7 @@ fn link_action_parsed_from_plain_link() -> Result<(), DotfilesError> {
   fs.create_file("/home/user/the_file", String::from("aaa").as_bytes())
     .unwrap();
   let default_settings = LinkDefaults::default();
-  let yaml = read_test_yaml("directive/link/plain_link.yaml")
+  let yaml = read_test_yaml("actions/link/plain_link.yaml")
     .unwrap()
     .pop()
     .unwrap();
@@ -462,7 +462,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
     String::from("the_file"),
     LinkDefaults::default(),
     PathBuf::from("/home/user"),
-  )?;
+  );
   assert_eq!(
     plain.generate_script()?,
     vec![
@@ -486,7 +486,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
     String::from("/tmp/sym"),
     full_options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   assert_eq!(
     full.generate_script()?,
     vec![
@@ -509,7 +509,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
     String::from("/tmp/target"),
     relink_options,
     PathBuf::from("/home/user"),
-  )?;
+  );
   assert_eq!(
     relink.generate_script()?,
     vec![

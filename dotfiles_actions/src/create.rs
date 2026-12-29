@@ -120,7 +120,7 @@ impl<F: FileSystem> CreateAction<F> {
     directory: String,
     create_parent_dirs: bool,
     current_dir: PathBuf,
-  ) -> Result<Self, DotfilesError> {
+  ) -> Self {
     let action = CreateAction {
       skip_in_ci,
       fs,
@@ -129,7 +129,7 @@ impl<F: FileSystem> CreateAction<F> {
       current_dir,
     };
     log::trace!("Creating new {:?}", action);
-    Ok(action)
+    action
   }
 }
 
@@ -197,13 +197,13 @@ pub fn parse_action<F: FileSystem>(
   current_dir: &Path,
 ) -> Result<CreateAction<F>, DotfilesError> {
   if let StrictYaml::String(dir) = yaml {
-    return CreateAction::new(
+    return Ok(CreateAction::new(
       fs,
       defaults.skip_in_ci,
       dir.clone(),
       defaults.create_parent_dirs,
       current_dir.to_owned(),
-    );
+    ));
   }
   let directory = yaml_util::get_string_from_yaml_hash(DIR_SETTING, yaml)?;
   let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
@@ -211,11 +211,11 @@ pub fn parse_action<F: FileSystem>(
   let create_parent_dirs =
     yaml_util::get_optional_boolean_from_yaml_hash(CREATE_PARENT_DIRS_SETTING, yaml)?
       .unwrap_or(defaults.create_parent_dirs);
-  CreateAction::new(
+  Ok(CreateAction::new(
     fs,
     skip_in_ci,
     directory,
     create_parent_dirs,
     current_dir.to_owned(),
-  )
+  ))
 }

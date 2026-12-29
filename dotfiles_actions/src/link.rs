@@ -170,7 +170,7 @@ impl<F: FileSystem + UnixFileSystem> LinkAction<F> {
     target: String,
     options: LinkDefaults,
     current_dir: PathBuf,
-  ) -> Result<Self, DotfilesError> {
+  ) -> Self {
     let action = Self {
       skip_in_ci: options.skip_in_ci,
       fs,
@@ -184,7 +184,7 @@ impl<F: FileSystem + UnixFileSystem> LinkAction<F> {
       current_dir,
     };
     log::trace!("Creating new {:?}", action);
-    Ok(action)
+    action
   }
 }
 
@@ -364,7 +364,13 @@ fn parse_full_action<F: FileSystem + UnixFileSystem>(
       .unwrap_or(defaults.skip_in_ci),
   };
 
-  LinkAction::new(fs, path, target, options, current_dir.to_owned())
+  Ok(LinkAction::new(
+    fs,
+    path,
+    target,
+    options,
+    current_dir.to_owned(),
+  ))
 }
 
 fn parse_shortened_action<F: FileSystem + UnixFileSystem>(
@@ -375,13 +381,13 @@ fn parse_shortened_action<F: FileSystem + UnixFileSystem>(
 ) -> Result<LinkAction<F>, DotfilesError> {
   if let StrictYaml::Hash(hash) = yaml {
     if let Some((StrictYaml::String(path), StrictYaml::String(target))) = hash.front() {
-      return LinkAction::new(
+      return Ok(LinkAction::new(
         fs,
         path.clone(),
         target.clone(),
         *defaults,
         current_dir.to_owned(),
-      );
+      ));
     }
   }
   Err(DotfilesError::from_wrong_yaml(
