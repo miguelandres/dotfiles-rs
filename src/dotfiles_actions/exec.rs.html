@@ -24,9 +24,9 @@
 <a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">use </span>std::path::Path;
 <a href=#25 id=25 data-nosnippet>25</a>
 <a href=#26 id=26 data-nosnippet>26</a><span class="kw">use </span>dotfiles_core::action::SKIP_IN_CI_SETTING;
-<a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span>dotfiles_core::error::{execution_error, DotfilesError, ErrorType};
+<a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span>dotfiles_core::error::{DotfilesError, ErrorType, execution_error};
 <a href=#28 id=28 data-nosnippet>28</a><span class="kw">use </span>dotfiles_core::shell::shell_escape;
-<a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span>dotfiles_core::{yaml_util, Action};
+<a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span>dotfiles_core::{Action, yaml_util};
 <a href=#30 id=30 data-nosnippet>30</a><span class="kw">use </span>getset::{CopyGetters, Getters};
 <a href=#31 id=31 data-nosnippet>31</a><span class="kw">use </span>strict_yaml_rust::StrictYaml;
 <a href=#32 id=32 data-nosnippet>32</a><span class="kw">use </span>subprocess::Exec;

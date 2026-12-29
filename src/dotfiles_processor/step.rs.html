@@ -31,10 +31,10 @@
 <a href=#31 id=31 data-nosnippet>31</a><span class="attr">#[cfg(unix)]
 <a href=#32 id=32 data-nosnippet>32</a></span><span class="kw">use </span>dotfiles_actions::link::{LinkDefaults, NativeLinkAction};
 <a href=#33 id=33 data-nosnippet>33</a>
-<a href=#34 id=34 data-nosnippet>34</a><span class="kw">use </span>dotfiles_core::error::{DotfilesError, ErrorType};
-<a href=#35 id=35 data-nosnippet>35</a><span class="kw">use </span>dotfiles_core::path::relative_path;
-<a href=#36 id=36 data-nosnippet>36</a><span class="kw">use </span>dotfiles_core::yaml_util::{map_yaml_array, process_yaml_hash_until_first_err};
-<a href=#37 id=37 data-nosnippet>37</a><span class="kw">use </span>dotfiles_core::Action;
+<a href=#34 id=34 data-nosnippet>34</a><span class="kw">use </span>dotfiles_core::Action;
+<a href=#35 id=35 data-nosnippet>35</a><span class="kw">use </span>dotfiles_core::error::{DotfilesError, ErrorType};
+<a href=#36 id=36 data-nosnippet>36</a><span class="kw">use </span>dotfiles_core::path::relative_path;
+<a href=#37 id=37 data-nosnippet>37</a><span class="kw">use </span>dotfiles_core::yaml_util::{map_yaml_array, process_yaml_hash_until_first_err};
 <a href=#38 id=38 data-nosnippet>38</a><span class="kw">use </span>strict_yaml_rust::StrictYaml;
 <a href=#39 id=39 data-nosnippet>39</a>
 <a href=#40 id=40 data-nosnippet>40</a><span class="kw">use </span><span class="kw">crate</span>::context::{Context, ScriptBuilder};
