@@ -170,7 +170,7 @@
 <a href=#170 id=170 data-nosnippet>170</a>    target: String,
 <a href=#171 id=171 data-nosnippet>171</a>    options: LinkDefaults,
 <a href=#172 id=172 data-nosnippet>172</a>    current_dir: PathBuf,
-<a href=#173 id=173 data-nosnippet>173</a>  ) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="self">Self</span>, DotfilesError&gt; {
+<a href=#173 id=173 data-nosnippet>173</a>  ) -&gt; <span class="self">Self </span>{
 <a href=#174 id=174 data-nosnippet>174</a>    <span class="kw">let </span>action = <span class="self">Self </span>{
 <a href=#175 id=175 data-nosnippet>175</a>      skip_in_ci: options.skip_in_ci,
 <a href=#176 id=176 data-nosnippet>176</a>      fs,
@@ -184,7 +184,7 @@
 <a href=#184 id=184 data-nosnippet>184</a>      current_dir,
 <a href=#185 id=185 data-nosnippet>185</a>    };
 <a href=#186 id=186 data-nosnippet>186</a>    <span class="macro">log::trace!</span>(<span class="string">"Creating new {:?}"</span>, action);
-<a href=#187 id=187 data-nosnippet>187</a>    <span class="prelude-val">Ok</span>(action)
+<a href=#187 id=187 data-nosnippet>187</a>    action
 <a href=#188 id=188 data-nosnippet>188</a>  }
 <a href=#189 id=189 data-nosnippet>189</a>}
 <a href=#190 id=190 data-nosnippet>190</a>
@@ -364,31 +364,37 @@
 <a href=#364 id=364 data-nosnippet>364</a>      </span>.unwrap_or(defaults.skip_in_ci),
 <a href=#365 id=365 data-nosnippet>365</a>  };
 <a href=#366 id=366 data-nosnippet>366</a>
-<a href=#367 id=367 data-nosnippet>367</a>  LinkAction::new(fs, path, target, options, current_dir.to_owned())
-<a href=#368 id=368 data-nosnippet>368</a>}
-<a href=#369 id=369 data-nosnippet>369</a>
-<a href=#370 id=370 data-nosnippet>370</a><span class="kw">fn </span>parse_shortened_action&lt;F: FileSystem + UnixFileSystem&gt;(
-<a href=#371 id=371 data-nosnippet>371</a>  fs: F,
-<a href=#372 id=372 data-nosnippet>372</a>  defaults: <span class="kw-2">&amp;</span>LinkDefaults,
-<a href=#373 id=373 data-nosnippet>373</a>  yaml: <span class="kw-2">&amp;</span>StrictYaml,
-<a href=#374 id=374 data-nosnippet>374</a>  current_dir: <span class="kw-2">&amp;</span>Path,
-<a href=#375 id=375 data-nosnippet>375</a>) -&gt; <span class="prelude-ty">Result</span>&lt;LinkAction&lt;F&gt;, DotfilesError&gt; {
-<a href=#376 id=376 data-nosnippet>376</a>  <span class="kw">if let </span>StrictYaml::Hash(hash) = yaml {
-<a href=#377 id=377 data-nosnippet>377</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>((StrictYaml::String(path), StrictYaml::String(target))) = hash.front() {
-<a href=#378 id=378 data-nosnippet>378</a>      <span class="kw">return </span>LinkAction::new(
-<a href=#379 id=379 data-nosnippet>379</a>        fs,
-<a href=#380 id=380 data-nosnippet>380</a>        path.clone(),
-<a href=#381 id=381 data-nosnippet>381</a>        target.clone(),
-<a href=#382 id=382 data-nosnippet>382</a>        <span class="kw-2">*</span>defaults,
-<a href=#383 id=383 data-nosnippet>383</a>        current_dir.to_owned(),
-<a href=#384 id=384 data-nosnippet>384</a>      );
-<a href=#385 id=385 data-nosnippet>385</a>    }
-<a href=#386 id=386 data-nosnippet>386</a>  }
-<a href=#387 id=387 data-nosnippet>387</a>  <span class="prelude-val">Err</span>(DotfilesError::from_wrong_yaml(
-<a href=#388 id=388 data-nosnippet>388</a>    <span class="string">"StrictYaml passed to configure a short Link action is not a hash of string to string, cant parse"
-<a href=#389 id=389 data-nosnippet>389</a>      </span>.into(),
-<a href=#390 id=390 data-nosnippet>390</a>    yaml.to_owned(),
-<a href=#391 id=391 data-nosnippet>391</a>    StrictYaml::Hash(Default::default()),
-<a href=#392 id=392 data-nosnippet>392</a>  ))
-<a href=#393 id=393 data-nosnippet>393</a>}
+<a href=#367 id=367 data-nosnippet>367</a>  <span class="prelude-val">Ok</span>(LinkAction::new(
+<a href=#368 id=368 data-nosnippet>368</a>    fs,
+<a href=#369 id=369 data-nosnippet>369</a>    path,
+<a href=#370 id=370 data-nosnippet>370</a>    target,
+<a href=#371 id=371 data-nosnippet>371</a>    options,
+<a href=#372 id=372 data-nosnippet>372</a>    current_dir.to_owned(),
+<a href=#373 id=373 data-nosnippet>373</a>  ))
+<a href=#374 id=374 data-nosnippet>374</a>}
+<a href=#375 id=375 data-nosnippet>375</a>
+<a href=#376 id=376 data-nosnippet>376</a><span class="kw">fn </span>parse_shortened_action&lt;F: FileSystem + UnixFileSystem&gt;(
+<a href=#377 id=377 data-nosnippet>377</a>  fs: F,
+<a href=#378 id=378 data-nosnippet>378</a>  defaults: <span class="kw-2">&amp;</span>LinkDefaults,
+<a href=#379 id=379 data-nosnippet>379</a>  yaml: <span class="kw-2">&amp;</span>StrictYaml,
+<a href=#380 id=380 data-nosnippet>380</a>  current_dir: <span class="kw-2">&amp;</span>Path,
+<a href=#381 id=381 data-nosnippet>381</a>) -&gt; <span class="prelude-ty">Result</span>&lt;LinkAction&lt;F&gt;, DotfilesError&gt; {
+<a href=#382 id=382 data-nosnippet>382</a>  <span class="kw">if let </span>StrictYaml::Hash(hash) = yaml {
+<a href=#383 id=383 data-nosnippet>383</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>((StrictYaml::String(path), StrictYaml::String(target))) = hash.front() {
+<a href=#384 id=384 data-nosnippet>384</a>      <span class="kw">return </span><span class="prelude-val">Ok</span>(LinkAction::new(
+<a href=#385 id=385 data-nosnippet>385</a>        fs,
+<a href=#386 id=386 data-nosnippet>386</a>        path.clone(),
+<a href=#387 id=387 data-nosnippet>387</a>        target.clone(),
+<a href=#388 id=388 data-nosnippet>388</a>        <span class="kw-2">*</span>defaults,
+<a href=#389 id=389 data-nosnippet>389</a>        current_dir.to_owned(),
+<a href=#390 id=390 data-nosnippet>390</a>      ));
+<a href=#391 id=391 data-nosnippet>391</a>    }
+<a href=#392 id=392 data-nosnippet>392</a>  }
+<a href=#393 id=393 data-nosnippet>393</a>  <span class="prelude-val">Err</span>(DotfilesError::from_wrong_yaml(
+<a href=#394 id=394 data-nosnippet>394</a>    <span class="string">"StrictYaml passed to configure a short Link action is not a hash of string to string, cant parse"
+<a href=#395 id=395 data-nosnippet>395</a>      </span>.into(),
+<a href=#396 id=396 data-nosnippet>396</a>    yaml.to_owned(),
+<a href=#397 id=397 data-nosnippet>397</a>    StrictYaml::Hash(Default::default()),
+<a href=#398 id=398 data-nosnippet>398</a>  ))
+<a href=#399 id=399 data-nosnippet>399</a>}
 </code></pre></div></section></main></body></html>

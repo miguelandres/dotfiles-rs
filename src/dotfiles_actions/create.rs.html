@@ -120,7 +120,7 @@
 <a href=#120 id=120 data-nosnippet>120</a>    directory: String,
 <a href=#121 id=121 data-nosnippet>121</a>    create_parent_dirs: bool,
 <a href=#122 id=122 data-nosnippet>122</a>    current_dir: PathBuf,
-<a href=#123 id=123 data-nosnippet>123</a>  ) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="self">Self</span>, DotfilesError&gt; {
+<a href=#123 id=123 data-nosnippet>123</a>  ) -&gt; <span class="self">Self </span>{
 <a href=#124 id=124 data-nosnippet>124</a>    <span class="kw">let </span>action = CreateAction {
 <a href=#125 id=125 data-nosnippet>125</a>      skip_in_ci,
 <a href=#126 id=126 data-nosnippet>126</a>      fs,
@@ -129,7 +129,7 @@
 <a href=#129 id=129 data-nosnippet>129</a>      current_dir,
 <a href=#130 id=130 data-nosnippet>130</a>    };
 <a href=#131 id=131 data-nosnippet>131</a>    <span class="macro">log::trace!</span>(<span class="string">"Creating new {:?}"</span>, action);
-<a href=#132 id=132 data-nosnippet>132</a>    <span class="prelude-val">Ok</span>(action)
+<a href=#132 id=132 data-nosnippet>132</a>    action
 <a href=#133 id=133 data-nosnippet>133</a>  }
 <a href=#134 id=134 data-nosnippet>134</a>}
 <a href=#135 id=135 data-nosnippet>135</a>
@@ -197,13 +197,13 @@
 <a href=#197 id=197 data-nosnippet>197</a>  current_dir: <span class="kw-2">&amp;</span>Path,
 <a href=#198 id=198 data-nosnippet>198</a>) -&gt; <span class="prelude-ty">Result</span>&lt;CreateAction&lt;F&gt;, DotfilesError&gt; {
 <a href=#199 id=199 data-nosnippet>199</a>  <span class="kw">if let </span>StrictYaml::String(dir) = yaml {
-<a href=#200 id=200 data-nosnippet>200</a>    <span class="kw">return </span>CreateAction::new(
+<a href=#200 id=200 data-nosnippet>200</a>    <span class="kw">return </span><span class="prelude-val">Ok</span>(CreateAction::new(
 <a href=#201 id=201 data-nosnippet>201</a>      fs,
 <a href=#202 id=202 data-nosnippet>202</a>      defaults.skip_in_ci,
 <a href=#203 id=203 data-nosnippet>203</a>      dir.clone(),
 <a href=#204 id=204 data-nosnippet>204</a>      defaults.create_parent_dirs,
 <a href=#205 id=205 data-nosnippet>205</a>      current_dir.to_owned(),
-<a href=#206 id=206 data-nosnippet>206</a>    );
+<a href=#206 id=206 data-nosnippet>206</a>    ));
 <a href=#207 id=207 data-nosnippet>207</a>  }
 <a href=#208 id=208 data-nosnippet>208</a>  <span class="kw">let </span>directory = yaml_util::get_string_from_yaml_hash(DIR_SETTING, yaml)<span class="question-mark">?</span>;
 <a href=#209 id=209 data-nosnippet>209</a>  <span class="kw">let </span>skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)<span class="question-mark">?
@@ -211,12 +211,12 @@
 <a href=#211 id=211 data-nosnippet>211</a>  <span class="kw">let </span>create_parent_dirs =
 <a href=#212 id=212 data-nosnippet>212</a>    yaml_util::get_optional_boolean_from_yaml_hash(CREATE_PARENT_DIRS_SETTING, yaml)<span class="question-mark">?
 <a href=#213 id=213 data-nosnippet>213</a>      </span>.unwrap_or(defaults.create_parent_dirs);
-<a href=#214 id=214 data-nosnippet>214</a>  CreateAction::new(
+<a href=#214 id=214 data-nosnippet>214</a>  <span class="prelude-val">Ok</span>(CreateAction::new(
 <a href=#215 id=215 data-nosnippet>215</a>    fs,
 <a href=#216 id=216 data-nosnippet>216</a>    skip_in_ci,
 <a href=#217 id=217 data-nosnippet>217</a>    directory,
 <a href=#218 id=218 data-nosnippet>218</a>    create_parent_dirs,
 <a href=#219 id=219 data-nosnippet>219</a>    current_dir.to_owned(),
-<a href=#220 id=220 data-nosnippet>220</a>  )
+<a href=#220 id=220 data-nosnippet>220</a>  ))
 <a href=#221 id=221 data-nosnippet>221</a>}
 </code></pre></div></section></main></body></html>
