@@ -20,7 +20,6 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #![cfg(test)]
-#[cfg(target_os = "linux")]
 mod apt;
 mod brew;
 mod create;

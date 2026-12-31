@@ -21,9 +21,7 @@
 
 use std::path::{Path, PathBuf};
 
-#[cfg(target_os = "linux")]
 use dotfiles_actions::apt::{AptAction, AptDefaults};
-#[cfg(any(target_os = "linux", target_os = "macos"))]
 use dotfiles_actions::brew::{BrewAction, BrewDefaults};
 use dotfiles_actions::create::{CreateDefaults, NativeCreateAction};
 use dotfiles_actions::exec::{ExecAction, ExecDefaults};
@@ -45,10 +43,8 @@ use crate::context::{Context, ScriptBuilder};
 #[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
 pub struct ContextDefaults {
   /// Default settings for `apt` actions.
-  #[cfg(target_os = "linux")]
   pub apt: AptDefaults,
   /// Default settings for `brew` actions.
-  #[cfg(any(target_os = "linux", target_os = "macos"))]
   pub brew: BrewDefaults,
   /// Default settings for `create` actions.
   pub create: CreateDefaults,
@@ -65,9 +61,7 @@ impl ContextDefaults {
   pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
     process_yaml_hash_until_first_err(yaml, |action_type, defaults_yaml| {
       match action_type.as_str() {
-        #[cfg(target_os = "linux")]
         "apt" => self.apt.apply_yaml(defaults_yaml),
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
         "brew" => self.brew.apply_yaml(defaults_yaml),
         "create" => self.create.apply_yaml(defaults_yaml),
         "exec" => self.exec.apply_yaml(defaults_yaml),
@@ -89,9 +83,7 @@ impl ContextDefaults {
 
 /// A parsed step in a dotfiles configuration file.
 pub enum Step {
-  #[cfg(target_os = "linux")]
   Apt(AptAction),
-  #[cfg(any(target_os = "linux", target_os = "macos"))]
   Brew(BrewAction),
   Create(NativeCreateAction),
   Exec(ExecAction),
@@ -103,9 +95,7 @@ pub enum Step {
 impl Step {
   fn as_action(&self) -> Option<(&'static str, &dyn Action)> {
     match self {
-      #[cfg(target_os = "linux")]
       Step::Apt(action) => Some(("apt", action)),
-      #[cfg(any(target_os = "linux", target_os = "macos"))]
       Step::Brew(action) => Some(("brew", action)),
       Step::Create(action) => Some(("create", action)),
       Step::Exec(action) => Some(("exec", action)),
@@ -197,10 +187,8 @@ impl Step {
     })?;
 
     match action_type {
-      #[cfg(target_os = "linux")]
       "apt" => dotfiles_actions::apt::parse_action_list(&defaults.apt, steps_yaml, current_dir)
         .map(|list| list.into_iter().map(Step::Apt).collect()),
-      #[cfg(any(target_os = "linux", target_os = "macos"))]
       "brew" => dotfiles_actions::brew::parse_action_list(&defaults.brew, steps_yaml, current_dir)
         .map(|list| list.into_iter().map(Step::Brew).collect()),
       "create" => map_yaml_array(steps_yaml, |yaml_item| {

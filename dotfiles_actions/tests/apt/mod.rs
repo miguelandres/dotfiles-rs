@@ -111,7 +111,7 @@ fn apt_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   Ok(())
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn apt_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> {
   use std::fs;
@@ -126,4 +126,12 @@ fn apt_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> {
   let log = fs::read_to_string(env.state_dir.join("apt.log")).unwrap();
   assert_eq!(log.lines().count(), 2);
   Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+#[test]
+fn apt_execute_returns_unsupported_os_error() {
+  let action = dotfiles_actions::apt::AptAction::new(false, vec!["fzf".into()]);
+  let err = action.execute().unwrap_err();
+  assert!(err.is_unsupported_os(), "unexpected error: {err}");
 }

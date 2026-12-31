@@ -22,26 +22,27 @@
 //! This module contains the [BrewAction] that installs
 //! a brew formula using homebrew
 
-#![cfg(unix)]
 use crate::install_command::InstallCommand;
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::shell::shell_escape;
-#[cfg(target_os = "macos")]
-use dotfiles_core::yaml_util::{fold_hash_until_first_err, process_value_from_yaml_hash};
 use dotfiles_core::yaml_util::{
-  get_optional_boolean_from_yaml_hash, get_optional_string_array_from_yaml_hash, parse_as_boolean,
+  fold_hash_until_first_err, get_optional_boolean_from_yaml_hash,
+  get_optional_string_array_from_yaml_hash, parse_as_boolean, process_value_from_yaml_hash,
   process_yaml_hash_until_first_err,
 };
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::{CopyGetters, Getters};
-use log::{debug, trace};
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+use log::debug;
+use log::trace;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::collections::HashSet;
-#[cfg(target_os = "macos")]
 use std::fmt::Display;
 use std::path::Path;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::process::{Command, Stdio};
 use strict_yaml_rust::StrictYaml;
-#[cfg(target_os = "macos")]
+
 #[derive(Getters, CopyGetters, Eq, PartialEq, Debug, Clone)]
 /// An item to download from the app store
 pub struct MacAppStoreItem {
@@ -53,7 +54,6 @@ pub struct MacAppStoreItem {
   name: String,
 }
 
-#[cfg(target_os = "macos")]
 impl From<(i64, String)> for MacAppStoreItem {
   fn from(value: (i64, String)) -> Self {
     MacAppStoreItem {
@@ -63,7 +63,6 @@ impl From<(i64, String)> for MacAppStoreItem {
   }
 }
 
-#[cfg(target_os = "macos")]
 impl Display for MacAppStoreItem {
   fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     write!(f, "id: {}, name: {}", self.id, self.name)
@@ -71,7 +70,6 @@ impl Display for MacAppStoreItem {
 }
 
 /// Builds the `mas install` [`InstallCommand`] for the given Mac App Store items.
-#[cfg(target_os = "macos")]
 pub fn mas_install_command(items: &[MacAppStoreItem]) -> InstallCommand {
   let mut args = vec!["install".into()];
   args.extend(items.iter().map(|it| it.id().to_string()));
@@ -211,7 +209,6 @@ pub struct BrewAction {
   #[getset(get = "pub")]
   casks: Vec<String>,
 
-  #[cfg(target_os = "macos")]
   /// List of Mac OS apps to install from the App Store
   #[getset(get = "pub")]
   mas_apps: Vec<MacAppStoreItem>,
@@ -227,7 +224,7 @@ impl BrewAction {
     taps: Vec<String>,
     formulae: Vec<String>,
     casks: Vec<String>,
-    #[cfg(target_os = "macos")] mas_apps: Vec<MacAppStoreItem>,
+    mas_apps: Vec<MacAppStoreItem>,
   ) -> Self {
     let action = BrewAction {
       skip_in_ci,
@@ -237,7 +234,6 @@ impl BrewAction {
       taps,
       formulae,
       casks,
-      #[cfg(target_os = "macos")]
       mas_apps,
     };
     trace!("Creating new {action:?}");
@@ -245,6 +241,7 @@ impl BrewAction {
   }
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn installed_brew_items(kind_flag: &str) -> HashSet<String> {
   let Ok(output) = Command::new("brew")
     .args(["list", kind_flag, "-1"])
@@ -263,6 +260,7 @@ fn installed_brew_items(kind_flag: &str) -> HashSet<String> {
     .collect()
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn is_brew_formula_installed(formula: &str, installed: &HashSet<String>) -> bool {
   let short_name = formula.rsplit('/').next().unwrap_or(formula);
   if installed.contains(short_name) {
@@ -276,6 +274,7 @@ fn is_brew_formula_installed(formula: &str, installed: &HashSet<String>) -> bool
     .is_ok_and(|s| s.success())
 }
 
+#[cfg(target_os = "macos")]
 fn is_brew_cask_installed(cask: &str, installed: &HashSet<String>) -> bool {
   let short_name = cask.rsplit('/').next().unwrap_or(cask);
   if installed.contains(short_name) {
@@ -359,7 +358,6 @@ fn brew_install_casks_script(items: &[String], force: bool, adopt: bool) -> Stri
   .join("\n")
 }
 
-#[cfg(target_os = "macos")]
 fn mas_install_script(items: &[MacAppStoreItem]) -> String {
   if items.len() == 1 {
     let id = items[0].id();
@@ -383,7 +381,23 @@ fn mas_install_script(items: &[MacAppStoreItem]) -> String {
 }
 
 impl Action for BrewAction {
+  #[cfg(any(target_os = "linux", target_os = "macos"))]
   fn execute(&self) -> Result<(), DotfilesError> {
+    #[cfg(not(target_os = "macos"))]
+    {
+      if !self.casks.is_empty() {
+        return Err(DotfilesError::from(
+          "Homebrew casks can only be installed on macOS".to_owned(),
+          ErrorType::UnsupportedOsError,
+        ));
+      }
+      if !self.mas_apps.is_empty() {
+        return Err(DotfilesError::from(
+          "Mac App Store (`mas`) apps can only be installed on macOS".to_owned(),
+          ErrorType::UnsupportedOsError,
+        ));
+      }
+    }
     for tap in &self.taps {
       if self.auto_trust_taps {
         brew_trust_command(tap).execute()?;
@@ -404,6 +418,7 @@ impl Action for BrewAction {
         brew_install_formulae_command(&missing_formulae).execute()?;
       }
     }
+    #[cfg(target_os = "macos")]
     if !self.casks.is_empty() {
       let installed_casks = installed_brew_items("--cask");
       let missing_casks: Vec<String> = self
@@ -439,6 +454,14 @@ impl Action for BrewAction {
     Ok(())
   }
 
+  #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+  fn execute(&self) -> Result<(), DotfilesError> {
+    Err(DotfilesError::from(
+      "`brew` actions can only be executed on Linux or macOS".to_owned(),
+      ErrorType::UnsupportedOsError,
+    ))
+  }
+
   fn skip_in_ci(&self) -> bool {
     self.skip_in_ci
   }
@@ -461,7 +484,6 @@ impl Action for BrewAction {
         self.adopt_casks(),
       ));
     }
-    #[cfg(target_os = "macos")]
     if !self.mas_apps.is_empty() {
       let app_names: Vec<String> = self
         .mas_apps
@@ -492,7 +514,6 @@ pub fn parse_action_list(
   let taps = get_optional_string_array_from_yaml_hash(TAP_SETTING, yaml)?;
   let formulae = get_optional_string_array_from_yaml_hash(FORMULA_SETTING, yaml)?;
   let casks = get_optional_string_array_from_yaml_hash(CASK_SETTING, yaml)?;
-  #[cfg(target_os = "macos")]
   let mas_apps = process_value_from_yaml_hash("mas", yaml, |mas_yaml| {
     fold_hash_until_first_err(
       mas_yaml,
@@ -543,7 +564,6 @@ pub fn parse_action_list(
     taps,
     formulae,
     casks,
-    #[cfg(target_os = "macos")]
     mas_apps,
   )])
 }

@@ -26,9 +26,7 @@ use std::path::PathBuf;
 use crate::utils::FakeBrewEnv;
 use crate::utils::read_test_yaml;
 
-use dotfiles_actions::brew::BrewDefaults;
-#[cfg(target_os = "macos")]
-use dotfiles_actions::brew::{MacAppStoreItem, mas_install_command};
+use dotfiles_actions::brew::{BrewDefaults, MacAppStoreItem, mas_install_command};
 use dotfiles_core::{Action, error::DotfilesError};
 
 #[test]
@@ -91,7 +89,6 @@ fn brew_action_adopt_casks_parsed() -> Result<(), DotfilesError> {
   Ok(())
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn brew_action_with_mas_parsed() -> Result<(), DotfilesError> {
   let default_settings = BrewDefaults::default();
@@ -158,7 +155,6 @@ fn brew_action_auto_trust_taps_parsed() -> Result<(), DotfilesError> {
   Ok(())
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn mac_app_store_command_construction() {
   let apps = vec![
@@ -217,7 +213,6 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
   Ok(())
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), DotfilesError> {
   let default_settings = BrewDefaults::default();
@@ -273,7 +268,6 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   use dotfiles_actions::brew::BrewAction;
   use std::fs;
   use std::process::Command;
-
   let env = FakeBrewEnv::new("dotfiles_brew_idem");
   let action = BrewAction::new(
     false,
@@ -283,7 +277,6 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     vec!["user/tap".into()],
     vec!["fzf".into(), "zsh".into()],
     vec!["firefox".into(), "slack".into()],
-    #[cfg(target_os = "macos")]
     vec![
       MacAppStoreItem::from((123, "Excel".to_owned())),
       MacAppStoreItem::from((155, "Word".to_owned())),
@@ -345,16 +338,13 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     slow_lists_after_run1
   );
 
-  #[cfg(target_os = "macos")]
-  {
-    let mas_log = fs::read_to_string(env.state_dir.join("mas.log")).unwrap();
-    assert_eq!(mas_log.lines().count(), 2);
-  }
+  let mas_log = fs::read_to_string(env.state_dir.join("mas.log")).unwrap();
+  assert_eq!(mas_log.lines().count(), 2);
 
   Ok(())
 }
 
-#[cfg(unix)]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[test]
 fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> {
   use dotfiles_actions::brew::BrewAction;
@@ -363,6 +353,19 @@ fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> 
   let env = FakeBrewEnv::new("dotfiles_brew_exec_idem");
   let _path_guard = crate::utils::prepend_to_path(&env.bin_dir);
 
+  #[cfg(target_os = "macos")]
+  let casks = vec!["firefox".into(), "slack".into()];
+  #[cfg(not(target_os = "macos"))]
+  let casks = Vec::new();
+
+  #[cfg(target_os = "macos")]
+  let mas_apps = vec![
+    MacAppStoreItem::from((123, "Excel".to_owned())),
+    MacAppStoreItem::from((155, "Word".to_owned())),
+  ];
+  #[cfg(not(target_os = "macos"))]
+  let mas_apps = Vec::new();
+
   let action = BrewAction::new(
     false,
     true,
@@ -370,12 +373,8 @@ fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> 
     false,
     vec!["user/tap".into()],
     vec!["fzf".into(), "zsh".into()],
-    vec!["firefox".into(), "slack".into()],
-    #[cfg(target_os = "macos")]
-    vec![
-      MacAppStoreItem::from((123, "Excel".to_owned())),
-      MacAppStoreItem::from((155, "Word".to_owned())),
-    ],
+    casks,
+    mas_apps,
   );
 
   // Execute twice: first installs everything, second skips via fast -1 list (no slow_list/install)
@@ -388,12 +387,16 @@ fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> 
   action.execute()?;
 
   let brew_log = fs::read_to_string(env.state_dir.join("brew.log")).unwrap();
+  #[cfg(target_os = "macos")]
+  let expected_brew_installs = 4;
+  #[cfg(not(target_os = "macos"))]
+  let expected_brew_installs = 2;
   assert_eq!(
     brew_log
       .lines()
       .filter(|l| l.starts_with("install "))
       .count(),
-    4
+    expected_brew_installs
   );
   assert_eq!(
     brew_log
@@ -410,4 +413,61 @@ fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> 
   }
 
   Ok(())
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn brew_execute_with_casks_returns_unsupported_os_error() {
+  use dotfiles_actions::brew::BrewAction;
+
+  let action = BrewAction::new(
+    false,
+    false,
+    false,
+    false,
+    vec![],
+    vec![],
+    vec!["firefox".into()],
+    vec![],
+  );
+  let err = action.execute().unwrap_err();
+  assert!(err.is_unsupported_os(), "unexpected error: {err}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn brew_execute_with_mas_returns_unsupported_os_error() {
+  use dotfiles_actions::brew::BrewAction;
+
+  let action = BrewAction::new(
+    false,
+    false,
+    false,
+    false,
+    vec![],
+    vec![],
+    vec![],
+    vec![MacAppStoreItem::from((123, "Excel".to_owned()))],
+  );
+  let err = action.execute().unwrap_err();
+  assert!(err.is_unsupported_os(), "unexpected error: {err}");
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[test]
+fn brew_execute_returns_unsupported_os_error() {
+  use dotfiles_actions::brew::BrewAction;
+
+  let action = BrewAction::new(
+    false,
+    false,
+    false,
+    false,
+    vec![],
+    vec!["fzf".into()],
+    vec![],
+    vec![],
+  );
+  let err = action.execute().unwrap_err();
+  assert!(err.is_unsupported_os(), "unexpected error: {err}");
 }

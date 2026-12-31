@@ -25,15 +25,14 @@
 //! This crate contains all concrete [actions](dotfiles_core::action::Action).
 //! They are contained in each of the modules in this crate:
 //!
+//! - [apt]: Installs packages using apt.
 //! - [brew]: A set of actions that act as wrappers around [homebrew](http://brew.sh).
 //! - [create]: Creates a new directory
 //! - [exec]: runs a command in the shell
 //! - [homebrew_install]: installs [homebrew](http://brew.sh).
 //! - [link]: Creates a symlink to a file or directory
 //! - [ohmyzsh_install]: installs ohmyzsh
-#[cfg(target_os = "linux")]
 pub mod apt;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod brew;
 pub mod create;
 pub mod exec;

@@ -22,19 +22,23 @@
 //! This module contains the [AptAction] that installs
 //! packages using apt on debian-based distros
 
-#![cfg(unix)]
 use crate::install_command::InstallCommand;
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::shell::shell_escape;
 use dotfiles_core::yaml_util;
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::Getters;
-use log::{debug, trace};
+#[cfg(target_os = "linux")]
+use log::debug;
+use log::trace;
+#[cfg(target_os = "linux")]
 use std::collections::HashSet;
 use std::path::Path;
+#[cfg(target_os = "linux")]
 use std::process::Command;
 use strict_yaml_rust::StrictYaml;
 
+#[cfg(target_os = "linux")]
 fn installed_apt_packages(packages: &[String]) -> HashSet<String> {
   let Ok(output) = Command::new("dpkg-query")
     .args(["-W", "-f=${Package}\t${Status}\n"])
@@ -138,6 +142,7 @@ impl AptAction {
 }
 
 impl Action for AptAction {
+  #[cfg(target_os = "linux")]
   fn execute(&self) -> Result<(), DotfilesError> {
     if self.packages.is_empty() {
       debug!("No apt packages specified, skipping");
@@ -156,6 +161,14 @@ impl Action for AptAction {
       }
     }
     Ok(())
+  }
+
+  #[cfg(not(target_os = "linux"))]
+  fn execute(&self) -> Result<(), DotfilesError> {
+    Err(DotfilesError::from(
+      "`apt` actions can only be executed on Linux".to_owned(),
+      ErrorType::UnsupportedOsError,
+    ))
   }
 
   fn skip_in_ci(&self) -> bool {

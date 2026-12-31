@@ -99,6 +99,8 @@ pub enum ErrorType {
     /// An example of what we expected.
     expected: Box<StrictYaml>,
   },
+  /// An action cannot be executed on the current operating system.
+  UnsupportedOsError,
   /// A core logic error for Dotfiles-rs
   CoreError,
 }
@@ -122,6 +124,7 @@ impl Display for ErrorType {
           encountered: _,
           expected: _,
         } => "UnexpectedYamlTypeError",
+        ErrorType::UnsupportedOsError => "UnsupportedOsError",
         ErrorType::CoreError => "CoreError",
       }
     )
@@ -192,6 +195,10 @@ impl DotfilesError {
   /// Returns whether the error is a Fs error.
   pub fn is_fs_error(&self) -> bool {
     matches!(&self.error_type, ErrorType::FileSystemError { fs_error: _ })
+  }
+  /// Returns whether the error is an unsupported OS error.
+  pub fn is_unsupported_os(&self) -> bool {
+    matches!(&self.error_type, ErrorType::UnsupportedOsError)
   }
 
   /// Creates a new Dotfiles error with the given message and error type

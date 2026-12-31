@@ -102,13 +102,11 @@ esac
     .unwrap();
     fs::set_permissions(&fake_brew, fs::Permissions::from_mode(0o755)).unwrap();
 
-    #[cfg(target_os = "macos")]
-    {
-      let fake_mas = bin_dir.join("mas");
-      fs::write(
-        &fake_mas,
-        format!(
-          r#"#!/bin/sh
+    let fake_mas = bin_dir.join("mas");
+    fs::write(
+      &fake_mas,
+      format!(
+        r#"#!/bin/sh
 set -eu
 STATE="{}"
 LOG="$STATE/mas.log"
@@ -133,12 +131,11 @@ case "$cmd" in
     ;;
 esac
 "#,
-          state_dir.display()
-        ),
-      )
-      .unwrap();
-      fs::set_permissions(&fake_mas, fs::Permissions::from_mode(0o755)).unwrap();
-    }
+        state_dir.display()
+      ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake_mas, fs::Permissions::from_mode(0o755)).unwrap();
 
     Self {
       root,
