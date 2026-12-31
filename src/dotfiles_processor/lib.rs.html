@@ -21,18 +21,19 @@
 <a href=#21 id=21 data-nosnippet>21</a>
 <a href=#22 id=22 data-nosnippet>22</a></span><span class="attr">#![warn(missing_docs)]
 <a href=#23 id=23 data-nosnippet>23</a>#![deny(rustdoc::broken_intra_doc_links)]
-<a href=#24 id=24 data-nosnippet>24</a>
-<a href=#25 id=25 data-nosnippet>25</a></span><span class="doccomment">//! Configuration loading, CLI flag parsing, and step execution for `dotfiles-rs`.
-<a href=#26 id=26 data-nosnippet>26</a>//!
-<a href=#27 id=27 data-nosnippet>27</a>//! Modules in this crate:
-<a href=#28 id=28 data-nosnippet>28</a>//!
-<a href=#29 id=29 data-nosnippet>29</a>//! - [`context`]: Configuration file contexts, default inheritance, and shell script generation.
-<a href=#30 id=30 data-nosnippet>30</a>//! - [`flags`]: Command-line argument definitions and log-level configuration.
-<a href=#31 id=31 data-nosnippet>31</a>//! - [`process`]: Top-level dispatcher that runs parsed CLI commands.
-<a href=#32 id=32 data-nosnippet>32</a>//! - [`step`]: Typed defaults and executable configuration steps.
-<a href=#33 id=33 data-nosnippet>33</a>
-<a href=#34 id=34 data-nosnippet>34</a></span><span class="kw">pub mod </span>context;
-<a href=#35 id=35 data-nosnippet>35</a><span class="kw">pub mod </span>flags;
-<a href=#36 id=36 data-nosnippet>36</a><span class="kw">pub mod </span>process;
-<a href=#37 id=37 data-nosnippet>37</a><span class="kw">pub mod </span>step;
+<a href=#24 id=24 data-nosnippet>24</a>#![cfg_attr(not(test), warn(clippy::unwrap_used))]
+<a href=#25 id=25 data-nosnippet>25</a>
+<a href=#26 id=26 data-nosnippet>26</a></span><span class="doccomment">//! Configuration loading, CLI flag parsing, and step execution for `dotfiles-rs`.
+<a href=#27 id=27 data-nosnippet>27</a>//!
+<a href=#28 id=28 data-nosnippet>28</a>//! Modules in this crate:
+<a href=#29 id=29 data-nosnippet>29</a>//!
+<a href=#30 id=30 data-nosnippet>30</a>//! - [`context`]: Configuration file contexts, default inheritance, and shell script generation.
+<a href=#31 id=31 data-nosnippet>31</a>//! - [`flags`]: Command-line argument definitions and log-level configuration.
+<a href=#32 id=32 data-nosnippet>32</a>//! - [`process`]: Top-level dispatcher that runs parsed CLI commands.
+<a href=#33 id=33 data-nosnippet>33</a>//! - [`step`]: Typed defaults and executable configuration steps.
+<a href=#34 id=34 data-nosnippet>34</a>
+<a href=#35 id=35 data-nosnippet>35</a></span><span class="kw">pub mod </span>context;
+<a href=#36 id=36 data-nosnippet>36</a><span class="kw">pub mod </span>flags;
+<a href=#37 id=37 data-nosnippet>37</a><span class="kw">pub mod </span>process;
+<a href=#38 id=38 data-nosnippet>38</a><span class="kw">pub mod </span>step;
 </code></pre></div></section></main></body></html>

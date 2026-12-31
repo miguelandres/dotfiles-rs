@@ -25,7 +25,7 @@
 <a href=#25 id=25 data-nosnippet>25</a>
 <a href=#26 id=26 data-nosnippet>26</a><span class="kw">use </span>dotfiles_core::action::SKIP_IN_CI_SETTING;
 <a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span>dotfiles_core::error::{DotfilesError, ErrorType, execution_error};
-<a href=#28 id=28 data-nosnippet>28</a><span class="kw">use </span>dotfiles_core::shell::shell_escape;
+<a href=#28 id=28 data-nosnippet>28</a><span class="kw">use </span>dotfiles_core::shell::{shell_cd_command, shell_escape};
 <a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span>dotfiles_core::{Action, yaml_util};
 <a href=#30 id=30 data-nosnippet>30</a><span class="kw">use </span>getset::{CopyGetters, Getters};
 <a href=#31 id=31 data-nosnippet>31</a><span class="kw">use </span>log::{debug, info, trace};
@@ -97,8 +97,8 @@
 <a href=#97 id=97 data-nosnippet>97</a>    current_dir: <span class="kw-2">&amp;</span>Path,
 <a href=#98 id=98 data-nosnippet>98</a>  ) -&gt; <span class="self">Self </span>{
 <a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">let </span>full_command = <span class="macro">format!</span>(
-<a href=#100 id=100 data-nosnippet>100</a>      <span class="string">"cd \"{}\" &amp;&amp; {}"</span>,
-<a href=#101 id=101 data-nosnippet>101</a>      current_dir.as_os_str().to_str().unwrap(),
+<a href=#100 id=100 data-nosnippet>100</a>      <span class="string">"{} &amp;&amp; {}"</span>,
+<a href=#101 id=101 data-nosnippet>101</a>      shell_cd_command(<span class="kw-2">&amp;</span>current_dir.to_string_lossy()),
 <a href=#102 id=102 data-nosnippet>102</a>      command
 <a href=#103 id=103 data-nosnippet>103</a>    );
 <a href=#104 id=104 data-nosnippet>104</a>    <span class="kw">let </span>action = ExecAction {
@@ -137,65 +137,67 @@
 <a href=#137 id=137 data-nosnippet>137</a>      },
 <a href=#138 id=138 data-nosnippet>138</a>      |status| <span class="kw">match </span>status.success() {
 <a href=#139 id=139 data-nosnippet>139</a>        <span class="bool-val">true </span>=&gt; <span class="prelude-val">Ok</span>(()),
-<a href=#140 id=140 data-nosnippet>140</a>        <span class="bool-val">false </span>=&gt; <span class="prelude-val">Err</span>(DotfilesError::from(
-<a href=#141 id=141 data-nosnippet>141</a>          <span class="macro">format!</span>(
-<a href=#142 id=142 data-nosnippet>142</a>            <span class="string">"Command `{0}` failed with error code {1}"</span>,
-<a href=#143 id=143 data-nosnippet>143</a>            <span class="self">self</span>.command(),
-<a href=#144 id=144 data-nosnippet>144</a>            status.code().unwrap()
-<a href=#145 id=145 data-nosnippet>145</a>          ),
-<a href=#146 id=146 data-nosnippet>146</a>          execution_error(<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(status)),
-<a href=#147 id=147 data-nosnippet>147</a>        )),
-<a href=#148 id=148 data-nosnippet>148</a>      },
-<a href=#149 id=149 data-nosnippet>149</a>    )
-<a href=#150 id=150 data-nosnippet>150</a>  }
-<a href=#151 id=151 data-nosnippet>151</a>
-<a href=#152 id=152 data-nosnippet>152</a>  <span class="kw">fn </span>skip_in_ci(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
-<a href=#153 id=153 data-nosnippet>153</a>    <span class="self">self</span>.skip_in_ci
-<a href=#154 id=154 data-nosnippet>154</a>  }
-<a href=#155 id=155 data-nosnippet>155</a>
-<a href=#156 id=156 data-nosnippet>156</a>  <span class="kw">fn </span>generate_script(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;String&gt;, DotfilesError&gt; {
-<a href=#157 id=157 data-nosnippet>157</a>    <span class="kw">let </span><span class="kw-2">mut </span>commands = Vec::new();
-<a href=#158 id=158 data-nosnippet>158</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(description) = <span class="self">self</span>.description.as_ref() {
-<a href=#159 id=159 data-nosnippet>159</a>      commands.push(<span class="macro">format!</span>(<span class="string">"printf '%s\\n' {}"</span>, shell_escape(description)));
-<a href=#160 id=160 data-nosnippet>160</a>    }
-<a href=#161 id=161 data-nosnippet>161</a>    <span class="kw">if </span><span class="self">self</span>.echo {
-<a href=#162 id=162 data-nosnippet>162</a>      commands.push(<span class="macro">format!</span>(
-<a href=#163 id=163 data-nosnippet>163</a>        <span class="string">"printf 'Running command: %s\\n' {}"</span>,
-<a href=#164 id=164 data-nosnippet>164</a>        shell_escape(<span class="kw-2">&amp;</span><span class="self">self</span>.raw_command)
-<a href=#165 id=165 data-nosnippet>165</a>      ));
-<a href=#166 id=166 data-nosnippet>166</a>    }
-<a href=#167 id=167 data-nosnippet>167</a>    commands.push(<span class="macro">format!</span>(<span class="string">"zsh -c {}"</span>, shell_escape(<span class="kw-2">&amp;</span><span class="self">self</span>.raw_command)));
-<a href=#168 id=168 data-nosnippet>168</a>    <span class="prelude-val">Ok</span>(commands)
-<a href=#169 id=169 data-nosnippet>169</a>  }
-<a href=#170 id=170 data-nosnippet>170</a>}
-<a href=#171 id=171 data-nosnippet>171</a>
-<a href=#172 id=172 data-nosnippet>172</a><span class="doccomment">/// Static parsing function to build an ExecAction from YAML and defaults context
-<a href=#173 id=173 data-nosnippet>173</a></span><span class="kw">pub fn </span>parse_action(
-<a href=#174 id=174 data-nosnippet>174</a>  defaults: <span class="kw-2">&amp;</span>ExecDefaults,
-<a href=#175 id=175 data-nosnippet>175</a>  yaml: <span class="kw-2">&amp;</span>StrictYaml,
-<a href=#176 id=176 data-nosnippet>176</a>  current_dir: <span class="kw-2">&amp;</span>Path,
-<a href=#177 id=177 data-nosnippet>177</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ExecAction, DotfilesError&gt; {
-<a href=#178 id=178 data-nosnippet>178</a>  <span class="kw">if let </span>StrictYaml::String(cmd) = yaml {
-<a href=#179 id=179 data-nosnippet>179</a>    <span class="kw">return </span><span class="prelude-val">Ok</span>(ExecAction::new(
-<a href=#180 id=180 data-nosnippet>180</a>      defaults.skip_in_ci,
-<a href=#181 id=181 data-nosnippet>181</a>      cmd.clone(),
-<a href=#182 id=182 data-nosnippet>182</a>      <span class="prelude-val">None</span>,
-<a href=#183 id=183 data-nosnippet>183</a>      defaults.echo,
-<a href=#184 id=184 data-nosnippet>184</a>      current_dir,
-<a href=#185 id=185 data-nosnippet>185</a>    ));
-<a href=#186 id=186 data-nosnippet>186</a>  }
-<a href=#187 id=187 data-nosnippet>187</a>  <span class="kw">let </span>cmd = yaml_util::get_string_from_yaml_hash(COMMAND_SETTING, yaml)<span class="question-mark">?</span>;
-<a href=#188 id=188 data-nosnippet>188</a>  <span class="kw">let </span>skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)<span class="question-mark">?
-<a href=#189 id=189 data-nosnippet>189</a>    </span>.unwrap_or(defaults.skip_in_ci);
-<a href=#190 id=190 data-nosnippet>190</a>  <span class="kw">let </span>description = yaml_util::get_optional_string_from_yaml_hash(DESCRIPTION_SETTING, yaml)<span class="question-mark">?</span>;
-<a href=#191 id=191 data-nosnippet>191</a>  <span class="kw">let </span>echo =
-<a href=#192 id=192 data-nosnippet>192</a>    yaml_util::get_optional_boolean_from_yaml_hash(ECHO_SETTING, yaml)<span class="question-mark">?</span>.unwrap_or(defaults.echo);
-<a href=#193 id=193 data-nosnippet>193</a>  <span class="prelude-val">Ok</span>(ExecAction::new(
-<a href=#194 id=194 data-nosnippet>194</a>    skip_in_ci,
-<a href=#195 id=195 data-nosnippet>195</a>    cmd,
-<a href=#196 id=196 data-nosnippet>196</a>    description,
-<a href=#197 id=197 data-nosnippet>197</a>    echo,
-<a href=#198 id=198 data-nosnippet>198</a>    current_dir,
-<a href=#199 id=199 data-nosnippet>199</a>  ))
-<a href=#200 id=200 data-nosnippet>200</a>}
+<a href=#140 id=140 data-nosnippet>140</a>        <span class="bool-val">false </span>=&gt; {
+<a href=#141 id=141 data-nosnippet>141</a>          <span class="kw">let </span>failure_detail = status.code().map_or_else(
+<a href=#142 id=142 data-nosnippet>142</a>            || <span class="macro">format!</span>(<span class="string">"{status:?}"</span>),
+<a href=#143 id=143 data-nosnippet>143</a>            |code| <span class="macro">format!</span>(<span class="string">"error code {code}"</span>),
+<a href=#144 id=144 data-nosnippet>144</a>          );
+<a href=#145 id=145 data-nosnippet>145</a>          <span class="prelude-val">Err</span>(DotfilesError::from(
+<a href=#146 id=146 data-nosnippet>146</a>            <span class="macro">format!</span>(<span class="string">"Command `{}` failed with {failure_detail}"</span>, <span class="self">self</span>.command()),
+<a href=#147 id=147 data-nosnippet>147</a>            execution_error(<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(status)),
+<a href=#148 id=148 data-nosnippet>148</a>          ))
+<a href=#149 id=149 data-nosnippet>149</a>        }
+<a href=#150 id=150 data-nosnippet>150</a>      },
+<a href=#151 id=151 data-nosnippet>151</a>    )
+<a href=#152 id=152 data-nosnippet>152</a>  }
+<a href=#153 id=153 data-nosnippet>153</a>
+<a href=#154 id=154 data-nosnippet>154</a>  <span class="kw">fn </span>skip_in_ci(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#155 id=155 data-nosnippet>155</a>    <span class="self">self</span>.skip_in_ci
+<a href=#156 id=156 data-nosnippet>156</a>  }
+<a href=#157 id=157 data-nosnippet>157</a>
+<a href=#158 id=158 data-nosnippet>158</a>  <span class="kw">fn </span>generate_script(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;String&gt;, DotfilesError&gt; {
+<a href=#159 id=159 data-nosnippet>159</a>    <span class="kw">let </span><span class="kw-2">mut </span>commands = Vec::new();
+<a href=#160 id=160 data-nosnippet>160</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(description) = <span class="self">self</span>.description.as_ref() {
+<a href=#161 id=161 data-nosnippet>161</a>      commands.push(<span class="macro">format!</span>(<span class="string">"printf '%s\\n' {}"</span>, shell_escape(description)));
+<a href=#162 id=162 data-nosnippet>162</a>    }
+<a href=#163 id=163 data-nosnippet>163</a>    <span class="kw">if </span><span class="self">self</span>.echo {
+<a href=#164 id=164 data-nosnippet>164</a>      commands.push(<span class="macro">format!</span>(
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="string">"printf 'Running command: %s\\n' {}"</span>,
+<a href=#166 id=166 data-nosnippet>166</a>        shell_escape(<span class="kw-2">&amp;</span><span class="self">self</span>.raw_command)
+<a href=#167 id=167 data-nosnippet>167</a>      ));
+<a href=#168 id=168 data-nosnippet>168</a>    }
+<a href=#169 id=169 data-nosnippet>169</a>    commands.push(<span class="macro">format!</span>(<span class="string">"zsh -c {}"</span>, shell_escape(<span class="kw-2">&amp;</span><span class="self">self</span>.raw_command)));
+<a href=#170 id=170 data-nosnippet>170</a>    <span class="prelude-val">Ok</span>(commands)
+<a href=#171 id=171 data-nosnippet>171</a>  }
+<a href=#172 id=172 data-nosnippet>172</a>}
+<a href=#173 id=173 data-nosnippet>173</a>
+<a href=#174 id=174 data-nosnippet>174</a><span class="doccomment">/// Static parsing function to build an ExecAction from YAML and defaults context
+<a href=#175 id=175 data-nosnippet>175</a></span><span class="kw">pub fn </span>parse_action(
+<a href=#176 id=176 data-nosnippet>176</a>  defaults: <span class="kw-2">&amp;</span>ExecDefaults,
+<a href=#177 id=177 data-nosnippet>177</a>  yaml: <span class="kw-2">&amp;</span>StrictYaml,
+<a href=#178 id=178 data-nosnippet>178</a>  current_dir: <span class="kw-2">&amp;</span>Path,
+<a href=#179 id=179 data-nosnippet>179</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ExecAction, DotfilesError&gt; {
+<a href=#180 id=180 data-nosnippet>180</a>  <span class="kw">if let </span>StrictYaml::String(cmd) = yaml {
+<a href=#181 id=181 data-nosnippet>181</a>    <span class="kw">return </span><span class="prelude-val">Ok</span>(ExecAction::new(
+<a href=#182 id=182 data-nosnippet>182</a>      defaults.skip_in_ci,
+<a href=#183 id=183 data-nosnippet>183</a>      cmd.clone(),
+<a href=#184 id=184 data-nosnippet>184</a>      <span class="prelude-val">None</span>,
+<a href=#185 id=185 data-nosnippet>185</a>      defaults.echo,
+<a href=#186 id=186 data-nosnippet>186</a>      current_dir,
+<a href=#187 id=187 data-nosnippet>187</a>    ));
+<a href=#188 id=188 data-nosnippet>188</a>  }
+<a href=#189 id=189 data-nosnippet>189</a>  <span class="kw">let </span>cmd = yaml_util::get_string_from_yaml_hash(COMMAND_SETTING, yaml)<span class="question-mark">?</span>;
+<a href=#190 id=190 data-nosnippet>190</a>  <span class="kw">let </span>skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)<span class="question-mark">?
+<a href=#191 id=191 data-nosnippet>191</a>    </span>.unwrap_or(defaults.skip_in_ci);
+<a href=#192 id=192 data-nosnippet>192</a>  <span class="kw">let </span>description = yaml_util::get_optional_string_from_yaml_hash(DESCRIPTION_SETTING, yaml)<span class="question-mark">?</span>;
+<a href=#193 id=193 data-nosnippet>193</a>  <span class="kw">let </span>echo =
+<a href=#194 id=194 data-nosnippet>194</a>    yaml_util::get_optional_boolean_from_yaml_hash(ECHO_SETTING, yaml)<span class="question-mark">?</span>.unwrap_or(defaults.echo);
+<a href=#195 id=195 data-nosnippet>195</a>  <span class="prelude-val">Ok</span>(ExecAction::new(
+<a href=#196 id=196 data-nosnippet>196</a>    skip_in_ci,
+<a href=#197 id=197 data-nosnippet>197</a>    cmd,
+<a href=#198 id=198 data-nosnippet>198</a>    description,
+<a href=#199 id=199 data-nosnippet>199</a>    echo,
+<a href=#200 id=200 data-nosnippet>200</a>    current_dir,
+<a href=#201 id=201 data-nosnippet>201</a>  ))
+<a href=#202 id=202 data-nosnippet>202</a>}
 </code></pre></div></section></main></body></html>
