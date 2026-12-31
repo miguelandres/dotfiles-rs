@@ -22,7 +22,6 @@
 //! This module contains the [LinkAction] that creates a new symlink
 //! when executed
 
-use derivative::Derivative;
 use dotfiles_core::error::DotfilesError;
 use dotfiles_core::error::ErrorType;
 use dotfiles_core::path::convert_path_to_absolute;
@@ -40,6 +39,7 @@ use filesystem::UnixFileSystem;
 use getset::CopyGetters;
 use getset::Getters;
 use log::{debug, info, trace};
+use std::fmt;
 use std::io;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -104,8 +104,7 @@ impl LinkDefaults {
 /// [LinkAction] creates a new symlink `path` that points to `target`.
 ///
 /// It is equivalent to running `ln -s <target> <path>`
-#[derive(Derivative, Getters, CopyGetters)]
-#[derivative(Debug, PartialEq)]
+#[derive(Getters, CopyGetters)]
 pub struct LinkAction<F: FileSystem + UnixFileSystem> {
   /// Skips this action if it is running in a CI environment.
   skip_in_ci: bool,
@@ -113,7 +112,6 @@ pub struct LinkAction<F: FileSystem + UnixFileSystem> {
   ///
   /// Having a filesystem instance here allows us to use fakes/mocks to use
   /// in unit tests.
-  #[derivative(Debug = "ignore", PartialEq = "ignore")]
   fs: F,
   /// Path of the new symlink
   #[getset(get = "pub")]
@@ -146,6 +144,36 @@ pub struct LinkAction<F: FileSystem + UnixFileSystem> {
 pub type NativeLinkAction = LinkAction<OsFileSystem>;
 /// A fake link action that works on a fake test filesystem.
 pub type FakeLinkAction = LinkAction<FakeFileSystem>;
+
+impl<F: FileSystem + UnixFileSystem> fmt::Debug for LinkAction<F> {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.debug_struct("LinkAction")
+      .field("skip_in_ci", &self.skip_in_ci)
+      .field("path", &self.path)
+      .field("target", &self.target)
+      .field("relink", &self.relink)
+      .field("force", &self.force)
+      .field("create_parent_dirs", &self.create_parent_dirs)
+      .field("ignore_missing_target", &self.ignore_missing_target)
+      .field("resolve_symlink_target", &self.resolve_symlink_target)
+      .field("current_dir", &self.current_dir)
+      .finish()
+  }
+}
+
+impl<F: FileSystem + UnixFileSystem> PartialEq for LinkAction<F> {
+  fn eq(&self, other: &Self) -> bool {
+    self.skip_in_ci == other.skip_in_ci
+      && self.path == other.path
+      && self.target == other.target
+      && self.relink == other.relink
+      && self.force == other.force
+      && self.create_parent_dirs == other.create_parent_dirs
+      && self.ignore_missing_target == other.ignore_missing_target
+      && self.resolve_symlink_target == other.resolve_symlink_target
+      && self.current_dir == other.current_dir
+  }
+}
 
 impl<F: FileSystem + UnixFileSystem> LinkAction<F> {
   /// Constructs a new [LinkAction]

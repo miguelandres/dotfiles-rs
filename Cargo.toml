@@ -14,7 +14,6 @@ edition = "2024"
 
 [workspace.dependencies]
 clap = { version = "4.0.13", features = ["derive"] }
-derivative = "2.2.0"
 dotfiles_actions = { path = "dotfiles_actions" }
 dotfiles_core = { path = "dotfiles_core" }
 dotfiles_processor = { path = "dotfiles_processor" }

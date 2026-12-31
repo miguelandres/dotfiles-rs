@@ -22,7 +22,6 @@
 //! This module contains the [CreateAction] that creates a new directory
 //! when executed
 
-use derivative::Derivative;
 use dotfiles_core::error::DotfilesError;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::shell::{shell_escape, shell_escape_relative_path};
@@ -35,6 +34,7 @@ use filesystem::OsFileSystem;
 use getset::{CopyGetters, Getters};
 use log::{debug, info, trace};
 
+use std::fmt;
 use std::io::ErrorKind;
 use std::path::Path;
 use std::path::PathBuf;
@@ -68,8 +68,7 @@ impl CreateDefaults {
 }
 
 /// [CreateAction] creates a new [directory](CreateAction::directory) when executed
-#[derive(Derivative, Getters, CopyGetters)]
-#[derivative(Debug, PartialEq)]
+#[derive(Getters, CopyGetters)]
 pub struct CreateAction<F: FileSystem> {
   /// Skips this action if it is running in a CI environment.
   skip_in_ci: bool,
@@ -77,7 +76,6 @@ pub struct CreateAction<F: FileSystem> {
   ///
   /// Having a filesystem instance here allows us to use fakes/mocks to use
   /// in unit tests.
-  #[derivative(Debug = "ignore", PartialEq = "ignore")]
   fs: F,
   /// Directory to create. Can be absolute or relative.
   #[getset(get = "pub")]
@@ -99,6 +97,26 @@ pub struct CreateAction<F: FileSystem> {
 pub type NativeCreateAction = CreateAction<OsFileSystem>;
 /// A Fake create action that works on a fake test filesystem.
 pub type FakeCreateAction = CreateAction<FakeFileSystem>;
+
+impl<F: FileSystem> fmt::Debug for CreateAction<F> {
+  fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    f.debug_struct("CreateAction")
+      .field("skip_in_ci", &self.skip_in_ci)
+      .field("directory", &self.directory)
+      .field("create_parent_dirs", &self.create_parent_dirs)
+      .field("current_dir", &self.current_dir)
+      .finish()
+  }
+}
+
+impl<F: FileSystem> PartialEq for CreateAction<F> {
+  fn eq(&self, other: &Self) -> bool {
+    self.skip_in_ci == other.skip_in_ci
+      && self.directory == other.directory
+      && self.create_parent_dirs == other.create_parent_dirs
+      && self.current_dir == other.current_dir
+  }
+}
 
 impl<F: FileSystem> CreateAction<F> {
   /// Constructs a new instance of CreateAction

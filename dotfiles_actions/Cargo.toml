@@ -5,7 +5,6 @@ authors.workspace = true
 edition.workspace = true
 
 [dependencies]
-derivative.workspace = true
 dotfiles_core.workspace = true
 filesystem.workspace = true
 getset.workspace = true
