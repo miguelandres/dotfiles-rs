@@ -26,12 +26,15 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
+#[cfg(unix)]
 use dotfiles_core::Action;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::shell::shell_escape;
 
+#[cfg(unix)]
 use dotfiles_actions::ohmyzsh_install::OhMyZshInstallAction;
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use dotfiles_actions::homebrew_install::HomebrewInstallAction;
 use log::info;
 

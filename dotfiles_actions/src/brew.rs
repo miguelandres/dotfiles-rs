@@ -92,6 +92,7 @@ fn brew_trust_command(tap: &str) -> InstallCommand {
   )
 }
 
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn brew_install_formulae_command(items: &[String]) -> InstallCommand {
   let mut args = vec!["install".into()];
   args.extend(items.iter().cloned());
@@ -104,6 +105,7 @@ fn brew_install_formulae_command(items: &[String]) -> InstallCommand {
   )
 }
 
+#[cfg(target_os = "macos")]
 fn brew_install_casks_command(items: &[String], force: bool, adopt: bool) -> InstallCommand {
   let mut args = vec!["install".into(), "--cask".into()];
   if force {
