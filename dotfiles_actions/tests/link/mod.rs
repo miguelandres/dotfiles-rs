@@ -494,10 +494,10 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
     vec![
       "[ -e \"$PWD\"/the_file ] || { printf 'Target %s does not exist\\n' \"$PWD\"/the_file >&2; exit 1; }",
       &[
-        "if [ ! -L \"$HOME\"/a_link ] || [ \"$(readlink \"$HOME\"/a_link)\" != \"$PWD\"/the_file ]; then",
+        "if [ ! -L \"$HOME\"/a_link ] || [ \"$(readlink -- \"$HOME\"/a_link)\" != \"$PWD\"/the_file ]; then",
         "  if [ -e \"$HOME\"/a_link ] || [ -L \"$HOME\"/a_link ]; then printf '%s already exists\\n' \"$HOME\"/a_link >&2; exit 1; fi",
         "  printf '%s\\n' 'Creating symlink ~/a_link -> the_file'",
-        "  ln -s \"$PWD\"/the_file \"$HOME\"/a_link",
+        "  ln -s -- \"$PWD\"/the_file \"$HOME\"/a_link",
         "fi",
       ]
       .join("\n"),
@@ -524,11 +524,11 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
     vec![
       "_target=\"$(resolve_symlink_target /tmp/sym)\"",
       &[
-        "if [ ! -L \"$HOME\"/sub/a_link ] || [ \"$(readlink \"$HOME\"/sub/a_link)\" != \"$_target\" ]; then",
-        "  mkdir -p \"$HOME\"/sub",
-        "  rm -rf \"$HOME\"/sub/a_link",
+        "if [ ! -L \"$HOME\"/sub/a_link ] || [ \"$(readlink -- \"$HOME\"/sub/a_link)\" != \"$_target\" ]; then",
+        "  mkdir -p -- \"$HOME\"/sub",
+        "  rm -rf -- \"$HOME\"/sub/a_link",
         "  printf '%s\\n' 'Creating symlink ~/sub/a_link -> /tmp/sym'",
-        "  ln -s \"$_target\" \"$HOME\"/sub/a_link",
+        "  ln -s -- \"$_target\" \"$HOME\"/sub/a_link",
         "fi",
       ]
       .join("\n"),
@@ -552,10 +552,10 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
     relink.generate_script()?,
     vec![
       [
-        "if [ ! -L /tmp/link ] || [ \"$(readlink /tmp/link)\" != /tmp/target ]; then",
-        "  if [ -L /tmp/link ]; then rm -f /tmp/link; elif [ -e /tmp/link ]; then printf '%s already exists\\n' /tmp/link >&2; exit 1; fi",
+        "if [ ! -L /tmp/link ] || [ \"$(readlink -- /tmp/link)\" != /tmp/target ]; then",
+        "  if [ -L /tmp/link ]; then rm -f -- /tmp/link; elif [ -e /tmp/link ]; then printf '%s already exists\\n' /tmp/link >&2; exit 1; fi",
         "  printf '%s\\n' 'Creating symlink /tmp/link -> /tmp/target'",
-        "  ln -s /tmp/target /tmp/link",
+        "  ln -s -- /tmp/target /tmp/link",
         "fi",
       ]
       .join("\n")
@@ -911,5 +911,82 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
       .ends_with("nonexistent_target")
   );
 
+  Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn link_generated_script_handles_leading_dash_paths_in_zsh() -> Result<(), DotfilesError> {
+  use std::fs as std_fs;
+  use std::os::unix::fs::symlink as std_symlink;
+  use std::process::Command;
+
+  let tmp_dir = TempDir::new("dotfiles_link_dash");
+  let tmp = tmp_dir.path();
+  std_fs::write(tmp.join("-target.txt"), "hello").unwrap();
+  std_fs::write(tmp.join("-forced_link"), "old").unwrap();
+  std_symlink("old_target", tmp.join("-relinked")).unwrap();
+
+  let fs = FakeFileSystem::new();
+  let actions = vec![
+    FakeLinkAction::new(
+      fs.clone(),
+      String::from("-dir/-link"),
+      String::from("-target.txt"),
+      LinkDefaults {
+        create_parent_dirs: true,
+        ..Default::default()
+      },
+      tmp.to_path_buf(),
+    ),
+    FakeLinkAction::new(
+      fs.clone(),
+      String::from("-forced_link"),
+      String::from("-target.txt"),
+      LinkDefaults {
+        force: true,
+        ..Default::default()
+      },
+      tmp.to_path_buf(),
+    ),
+    FakeLinkAction::new(
+      fs,
+      String::from("-relinked"),
+      String::from("-target.txt"),
+      LinkDefaults {
+        relink: true,
+        ..Default::default()
+      },
+      tmp.to_path_buf(),
+    ),
+  ];
+
+  let mut lines = vec!["#!/bin/zsh".to_owned(), "set -eu".to_owned()];
+  for action in &actions {
+    lines.extend(action.generate_script()?);
+  }
+  let script = lines.join("\n");
+
+  for run in 1..=2 {
+    let out = Command::new("zsh")
+      .arg("-c")
+      .arg(&script)
+      .current_dir(tmp)
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "dash link script failed on run {run}: {}",
+      String::from_utf8_lossy(&out.stderr)
+    );
+  }
+
+  let canonical_tmp = std_fs::canonicalize(tmp).unwrap();
+  for link_rel in ["-dir/-link", "-forced_link", "-relinked"] {
+    assert_eq!(
+      std_fs::canonicalize(std_fs::read_link(tmp.join(link_rel)).unwrap()).unwrap(),
+      canonical_tmp.join("-target.txt")
+    );
+  }
   Ok(())
 }

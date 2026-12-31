@@ -364,20 +364,20 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
     }
 
     let mut link_block = vec![format!(
-      "if [ ! -L {path} ] || [ \"$(readlink {path})\" != {target_ref} ]; then"
+      "if [ ! -L {path} ] || [ \"$(readlink -- {path})\" != {target_ref} ]; then"
     )];
 
     if self.create_parent_dirs()
       && let Some(parent) = shell_escape_relative_parent_path(self.path())
     {
-      link_block.push(format!("  mkdir -p {parent}"));
+      link_block.push(format!("  mkdir -p -- {parent}"));
     }
 
     if self.force() {
-      link_block.push(format!("  rm -rf {path}"));
+      link_block.push(format!("  rm -rf -- {path}"));
     } else if self.relink() {
       link_block.push(format!(
-        "  if [ -L {path} ]; then rm -f {path}; elif [ -e {path} ]; then printf '%s already exists\\n' {path} >&2; exit 1; fi"
+        "  if [ -L {path} ]; then rm -f -- {path}; elif [ -e {path} ]; then printf '%s already exists\\n' {path} >&2; exit 1; fi"
       ));
     } else {
       link_block.push(format!(
@@ -391,7 +391,7 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
       self.target()
     ));
     link_block.push(format!("  printf '%s\\n' {log_msg}"));
-    link_block.push(format!("  ln -s {target_ref} {path}"));
+    link_block.push(format!("  ln -s -- {target_ref} {path}"));
     link_block.push("fi".to_owned());
     commands.push(link_block.join("\n"));
     Ok(commands)
