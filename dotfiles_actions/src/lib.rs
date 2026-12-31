@@ -53,7 +53,7 @@ pub(crate) fn fetch_install_script(
   url: &str,
   installer_name: &str,
 ) -> Result<std::ffi::OsString, dotfiles_core::error::DotfilesError> {
-  use dotfiles_core::error::{DotfilesError, execution_error};
+  use dotfiles_core::error::{DotfilesError, ErrorType, ExecutionFailure};
   use std::ffi::OsString;
   use std::os::unix::ffi::OsStringExt;
   use std::process::Command;
@@ -64,7 +64,7 @@ pub(crate) fn fetch_install_script(
     .map_err(|err| {
       DotfilesError::from(
         format!("Couldn't download {installer_name} install script with curl: {err}"),
-        execution_error(Some(err), None),
+        ErrorType::ExecutionError(ExecutionFailure::IoError(err)),
       )
     })?;
   if !output.status.success() {
@@ -77,7 +77,7 @@ pub(crate) fn fetch_install_script(
     };
     return Err(DotfilesError::from(
       format!("Failed to download {installer_name} install script ({detail})"),
-      execution_error(None, Some(output.status)),
+      ErrorType::ExecutionError(ExecutionFailure::ExitStatus(output.status)),
     ));
   }
   Ok(OsString::from_vec(output.stdout))

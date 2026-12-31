@@ -51,18 +51,20 @@ where
   })
 }
 
+/// The mutually exclusive reason an external command execution failed.
+#[derive(Debug)]
+pub enum ExecutionFailure {
+  /// The command could not be spawned or waited on due to an I/O error.
+  IoError(IoError),
+  /// The command ran and exited with a non-success status.
+  ExitStatus(ExitStatus),
+}
+
 /// A collection of types of errors that may occur while parsing or executing actions
 #[derive(Debug)]
 pub enum ErrorType {
   /// An error occurred while running a command necessary for executing an action
-  ExecutionError {
-    /// If the command could not execute for some reason the underlying io Error will be saved
-    /// here
-    io_error: Option<IoError>,
-    /// If the command attempted to execute but failed for some reason, the underlying ExitStatus
-    /// will be saved here.
-    exit_status: Option<ExitStatus>,
-  },
+  ExecutionError(ExecutionFailure),
   /// A filesystem error that was encountered while either reading configuration or
   /// executing a filesystem related action
   FileSystemError {
@@ -100,10 +102,7 @@ impl Display for ErrorType {
       f,
       "{}",
       match self {
-        ErrorType::ExecutionError {
-          io_error: _,
-          exit_status: _,
-        } => "ExecutionError",
+        ErrorType::ExecutionError(_) => "ExecutionError",
         ErrorType::FileSystemError { fs_error: _ } => "FileSystemError",
         ErrorType::InconsistentConfigurationError => "InconsistentConfigurationError",
         ErrorType::IncompleteConfigurationError { missing_field: _ } =>
@@ -117,14 +116,6 @@ impl Display for ErrorType {
         ErrorType::CoreError => "CoreError",
       }
     )
-  }
-}
-
-/// Creates an [ErrorType::ExecutionError]
-pub fn execution_error(io_error: Option<IoError>, exit_status: Option<ExitStatus>) -> ErrorType {
-  ErrorType::ExecutionError {
-    io_error,
-    exit_status,
   }
 }
 
@@ -148,10 +139,7 @@ impl Display for DotfilesError {
 impl std::error::Error for DotfilesError {
   fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
     match &self.error_type {
-      ErrorType::ExecutionError {
-        io_error: Some(err),
-        ..
-      } => Some(err),
+      ErrorType::ExecutionError(ExecutionFailure::IoError(err)) => Some(err),
       ErrorType::FileSystemError { fs_error } => Some(fs_error),
       ErrorType::YamlParseError { scan_error } => Some(scan_error),
       _ => None,
@@ -237,7 +225,7 @@ impl DotfilesError {
 
 #[cfg(test)]
 mod tests {
-  use super::{DotfilesError, ErrorType, execution_error};
+  use super::{DotfilesError, ErrorType, ExecutionFailure};
   use std::error::Error;
   use std::io;
   use strict_yaml_rust::StrictYamlLoader;
@@ -255,10 +243,10 @@ mod tests {
 
     let exec_io_err = DotfilesError::from(
       "spawn failed".to_owned(),
-      execution_error(
-        Some(io::Error::new(io::ErrorKind::PermissionDenied, "denied")),
-        None,
-      ),
+      ErrorType::ExecutionError(ExecutionFailure::IoError(io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        "denied",
+      ))),
     );
     assert_eq!(
       exec_io_err
@@ -283,8 +271,17 @@ mod tests {
 
   #[test]
   fn source_returns_none_when_no_underlying_error() {
-    let exec_no_io = DotfilesError::from("exit 1".to_owned(), execution_error(None, None));
-    assert!(exec_no_io.source().is_none());
+    #[cfg(unix)]
+    {
+      use std::os::unix::process::ExitStatusExt;
+      let exec_exit = DotfilesError::from(
+        "exit 1".to_owned(),
+        ErrorType::ExecutionError(ExecutionFailure::ExitStatus(
+          std::process::ExitStatus::from_raw(1 << 8),
+        )),
+      );
+      assert!(exec_exit.source().is_none());
+    }
 
     let core_err = DotfilesError::from("internal".to_owned(), ErrorType::CoreError);
     assert!(core_err.source().is_none());

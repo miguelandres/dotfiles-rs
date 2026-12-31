@@ -25,7 +25,7 @@ use log::trace;
 use std::io::Result as IoResult;
 use std::process::{Command, ExitStatus};
 
-use crate::error::{DotfilesError, execution_error};
+use crate::error::{DotfilesError, ErrorType, ExecutionFailure};
 
 /// Executes `cmd` and waits for it to finish.
 ///
@@ -51,7 +51,7 @@ fn handle_exec_error(
     |err| {
       Err(DotfilesError::from(
         format!("{io_error_message}: {err}"),
-        execution_error(Some(err), None),
+        ErrorType::ExecutionError(ExecutionFailure::IoError(err)),
       ))
     },
     |status| match status.success() {
@@ -63,7 +63,7 @@ fn handle_exec_error(
         );
         Err(DotfilesError::from(
           format!("{error_while_running_message} ({failure_detail})"),
-          execution_error(None, Some(status)),
+          ErrorType::ExecutionError(ExecutionFailure::ExitStatus(status)),
         ))
       }
     },
