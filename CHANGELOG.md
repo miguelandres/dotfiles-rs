@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v3.2.2] - 2026-12-31
+### :bug: Bug Fixes
+- [`2a62e17`](https://github.com/miguelandres/dotfiles-rs/commit/2a62e173141314241b43c3fc3cdb6d8ff74eeda0) - **actions**: clean up Homebrew and Oh My Zsh bootstrap installers *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`744fb4f`](https://github.com/miguelandres/dotfiles-rs/commit/744fb4fb0484c54a46c8059aea2e2fc6a549c2a2) - **processor**: reject multi-document YAML configuration files *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :recycle: Refactors
+- [`0a39aa9`](https://github.com/miguelandres/dotfiles-rs/commit/0a39aa949052d396c7c4933967b0b94ed2bb10d2) - **core**: replace execute_commands with execute_command and use it in ExecAction *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`3874016`](https://github.com/miguelandres/dotfiles-rs/commit/3874016147e031b5389b95b833f9c0d893952045) - **processor**: parse top-level config sections with YamlHashReader *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`76a6a85`](https://github.com/miguelandres/dotfiles-rs/commit/76a6a850a53bb2bb1115a9638650ddb519448ead) - **core**: model ExecutionError outcomes with ExecutionFailure enum *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`65b6b82`](https://github.com/miguelandres/dotfiles-rs/commit/65b6b82f8dd29f3775f7e72d98ec68901d80ca51) - **core**: avoid redundant PathBuf allocation in convert_path_to_absolute *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :wrench: Chores
+- [`108435c`](https://github.com/miguelandres/dotfiles-rs/commit/108435c888a29ef999dfedfd0969e05c48a581b5) - **deps**: update workspace dependencies and Cargo.lock *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`f920ec8`](https://github.com/miguelandres/dotfiles-rs/commit/f920ec8a97b2ef97d5dddd1d19adc10bbbfe39fd) - bump workspace version to 3.2.2 *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+
 ## [v3.2.1] - 2026-12-31
 ### :bug: Bug Fixes
 - [`be0a8f8`](https://github.com/miguelandres/dotfiles-rs/commit/be0a8f88990d512f02e3ada06805f40ccca2adf9) - gate platform-specific brew helpers and process imports to fix dead-code warnings *(commit by [@miguelandres](https://github.com/miguelandres))*
@@ -150,3 +166,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v3.1.0]: https://github.com/miguelandres/dotfiles-rs/compare/v3.0.2...v3.1.0
 [v3.2.0]: https://github.com/miguelandres/dotfiles-rs/compare/v3.1.0...v3.2.0
 [v3.2.1]: https://github.com/miguelandres/dotfiles-rs/compare/v3.2.0...v3.2.1
+[v3.2.2]: https://github.com/miguelandres/dotfiles-rs/compare/v3.2.1...v3.2.2
