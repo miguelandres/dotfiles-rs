@@ -21,48 +21,48 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use std::{env, path::PathBuf};
+use std::path::{Path, PathBuf};
 
 use dotfiles_actions::exec::{ExecAction, ExecDefaults};
-use dotfiles_core::{action::Action, error::DotfilesError};
+use dotfiles_core::{action::Action, error::DotfilesError, shell::shell_escape};
 
-use crate::utils::{check_action_fail, read_test_yaml};
+use crate::utils::{EnvGuard, TempDir, check_action_fail, read_test_yaml};
 
 #[test]
 fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
-  // SAFETY: Test-only environment variable toggling.
-  unsafe {
-    env::set_var("DOTFILES_TESTING_ENV_VAR", "true");
-    env::set_var("TESTING_ONLY_FAKE_CI", "true");
-  }
+  let mut env = EnvGuard::lock();
+  env.set("DOTFILES_TESTING_ENV_VAR", "true");
+  env.set("TESTING_ONLY_FAKE_CI", "true");
+
+  let temp_dir = TempDir::new("dotfiles_exec_skip_in_ci");
+  let target_dir = temp_dir.path().join("created_dir");
+  let escaped_target = shell_escape(target_dir.to_str().unwrap());
+
   let action = ExecAction::new(
     true,
-    "mkdir /tmp/check_conditions_and_execute".into(),
+    format!("mkdir {escaped_target}"),
     None,
     false,
-    PathBuf::from("/").as_path(),
+    Path::new("/"),
   );
   action.check_conditions_and_execute()?;
+  assert!(!target_dir.exists());
 
-  // SAFETY: Test-only environment variable toggling.
-  unsafe {
-    env::remove_var("TESTING_ONLY_FAKE_CI");
-  }
-  let action = ExecAction::new(
+  env.remove("TESTING_ONLY_FAKE_CI");
+  let check_action = ExecAction::new(
     true,
-    "ls -la /tmp/check_conditions_and_execute".into(),
+    format!("ls -la {escaped_target}"),
     None,
     false,
-    PathBuf::from("/").as_path(),
+    Path::new("/"),
   );
   check_action_fail(
-    &action,
+    &check_action,
     "Action must fail since that dir should not exist, since the previous run should have skipped creation.".to_owned(),
   );
-  // SAFETY: Test-only environment variable toggling.
-  unsafe {
-    env::remove_var("DOTFILES_TESTING_ENV_VAR");
-  }
+
+  action.check_conditions_and_execute()?;
+  assert!(target_dir.is_dir());
   Ok(())
 }
 

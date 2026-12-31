@@ -19,6 +19,8 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+#![cfg(unix)]
+
 use std::path::PathBuf;
 
 use dotfiles_core::path::process_home_dir_in_path;
@@ -36,10 +38,11 @@ fn test_converts_tilde_to_absolute() {
   let path = PathBuf::from("~/my_file");
   assert!(path.is_relative());
   assert!(!path.is_absolute());
-  let path = process_home_dir_in_path(&path);
+  let new_path = process_home_dir_in_path(&path);
   assert!(new_path.is_absolute());
   assert!(!new_path.is_relative());
   assert_ne!(&path, &new_path);
+  assert!(new_path.ends_with("my_file"));
 }
 
 #[test]

@@ -21,7 +21,7 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use crate::utils::{check_action_fail, read_test_yaml, setup_fs};
+use crate::utils::{EnvGuard, TempDir, check_action_fail, read_test_yaml, setup_fs};
 use dotfiles_actions::link::{FakeLinkAction, LinkDefaults};
 use dotfiles_core::Action;
 use dotfiles_core::error::DotfilesError;
@@ -30,7 +30,6 @@ use filesystem::FileSystem;
 use filesystem::UnixFileSystem;
 use strict_yaml_rust::StrictYamlLoader;
 
-use std::env;
 use std::path::PathBuf;
 
 #[test]
@@ -42,11 +41,9 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
     skip_in_ci: true,
     ..Default::default()
   };
-  // SAFETY: Test-only environment variable toggling.
-  unsafe {
-    env::set_var("DOTFILES_TESTING_ENV_VAR", "true");
-    env::set_var("TESTING_ONLY_FAKE_CI", "true");
-  }
+  let mut env = EnvGuard::lock();
+  env.set("DOTFILES_TESTING_ENV_VAR", "true");
+  env.set("TESTING_ONLY_FAKE_CI", "true");
   let action = FakeLinkAction::new(
     fs.clone(),
     String::from("/home/user/path"),
@@ -57,19 +54,12 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
   action.check_conditions_and_execute()?;
   assert!(fs.get_symlink_src("/home/user/path").is_err());
 
-  // SAFETY: Test-only environment variable toggling.
-  unsafe {
-    env::remove_var("TESTING_ONLY_FAKE_CI");
-  }
+  env.remove("TESTING_ONLY_FAKE_CI");
   action.check_conditions_and_execute()?;
   assert_eq!(
     PathBuf::from("/home/user/target"),
     fs.get_symlink_src("/home/user/path").unwrap()
   );
-  // SAFETY: Test-only environment variable toggling.
-  unsafe {
-    env::remove_var("DOTFILES_TESTING_ENV_VAR");
-  }
   Ok(())
 }
 
@@ -99,10 +89,8 @@ fn convert_to_absolute() -> Result<(), DotfilesError> {
 fn handles_tildes() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs)?;
-  // SAFETY: Test-only environment variable override.
-  unsafe {
-    env::set_var("HOME", "/home/user");
-  }
+  let mut env = EnvGuard::lock();
+  env.set("HOME", "/home/user");
   fs.create_dir("/home/user/target").unwrap();
 
   let action = FakeLinkAction::new(
@@ -208,7 +196,6 @@ fn link_fails_on_nonexistent_target() {
 fn link_succeeds_on_nonexistent_target_if_ignoring_missing_target() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
-  fs.create_dir("/home/user/target").unwrap();
   let options = LinkDefaults {
     ignore_missing_target: true,
     ..Default::default()
@@ -220,7 +207,12 @@ fn link_succeeds_on_nonexistent_target_if_ignoring_missing_target() -> Result<()
     options,
     PathBuf::from("/home/user"),
   );
-  action.execute()
+  action.execute()?;
+  assert_eq!(
+    PathBuf::from("/home/user/target"),
+    fs.get_symlink_src("/home/user/path").unwrap()
+  );
+  Ok(())
 }
 
 #[test]
@@ -350,7 +342,7 @@ fn link_succeeds_on_existing_link_with_force() -> Result<(), DotfilesError> {
 }
 
 #[test]
-fn link_fails_on_existing_file_with_force() -> Result<(), DotfilesError> {
+fn link_succeeds_on_existing_file_with_force() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/target").unwrap();
@@ -371,7 +363,7 @@ fn link_fails_on_existing_file_with_force() -> Result<(), DotfilesError> {
 }
 
 #[test]
-fn link_fails_on_existing_dir_with_force() -> Result<(), DotfilesError> {
+fn link_succeeds_on_existing_dir_with_force() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs).expect("Failure setting up FakeFileSystem");
   fs.create_dir("/home/user/target").unwrap();
@@ -702,17 +694,9 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   use std::fs as std_fs;
   use std::os::unix::fs::symlink as std_symlink;
   use std::process::Command;
-  use std::time::{SystemTime, UNIX_EPOCH};
 
-  let nanos = SystemTime::now()
-    .duration_since(UNIX_EPOCH)
-    .unwrap()
-    .as_nanos();
-  let tmp = env::temp_dir().join(format!(
-    "dotfiles_link_idem_{}_{}",
-    std::process::id(),
-    nanos
-  ));
+  let tmp_dir = TempDir::new("dotfiles_link_idem");
+  let tmp = tmp_dir.path();
   std_fs::create_dir_all(tmp.join("dir with spaces")).unwrap();
   std_fs::write(tmp.join("dir with spaces/it's target.txt"), "hello").unwrap();
   std_fs::create_dir_all(tmp.join("target_dir")).unwrap();
@@ -725,7 +709,7 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
       String::from("plain_link"),
       String::from("dir with spaces/it's target.txt"),
       LinkDefaults::default(),
-      tmp.clone(),
+      tmp.to_path_buf(),
     ),
     FakeLinkAction::new(
       fs.clone(),
@@ -736,7 +720,7 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
         relink: true,
         ..Default::default()
       },
-      tmp.clone(),
+      tmp.to_path_buf(),
     ),
     FakeLinkAction::new(
       fs.clone(),
@@ -746,7 +730,7 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
         force: true,
         ..Default::default()
       },
-      tmp.clone(),
+      tmp.to_path_buf(),
     ),
     FakeLinkAction::new(
       fs.clone(),
@@ -756,7 +740,7 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
         ignore_missing_target: true,
         ..Default::default()
       },
-      tmp.clone(),
+      tmp.to_path_buf(),
     ),
     FakeLinkAction::new(
       fs,
@@ -766,7 +750,7 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
         resolve_symlink_target: true,
         ..Default::default()
       },
-      tmp.clone(),
+      tmp.to_path_buf(),
     ),
   ];
 
@@ -784,7 +768,7 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     let out = Command::new("zsh")
       .arg("-c")
       .arg(&script)
-      .current_dir(&tmp)
+      .current_dir(tmp)
       .output()
       .unwrap();
     assert!(
@@ -794,7 +778,7 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     );
   }
 
-  let canonical_tmp = std_fs::canonicalize(&tmp).unwrap();
+  let canonical_tmp = std_fs::canonicalize(tmp).unwrap();
   assert_eq!(
     std_fs::canonicalize(std_fs::read_link(tmp.join("plain_link")).unwrap()).unwrap(),
     canonical_tmp.join("dir with spaces/it's target.txt")
@@ -817,6 +801,5 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
       .ends_with("nonexistent_target")
   );
 
-  std_fs::remove_dir_all(&tmp).unwrap();
   Ok(())
 }

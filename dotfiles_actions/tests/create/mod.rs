@@ -21,23 +21,21 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use std::{env, path::PathBuf};
+use std::path::PathBuf;
 
 use dotfiles_actions::create::{CreateDefaults, FakeCreateAction};
 use dotfiles_core::{action::Action, error::DotfilesError};
 use filesystem::{FakeFileSystem, FileSystem};
 
-use crate::utils::{check_action_fail, read_test_yaml, setup_fs};
+use crate::utils::{EnvGuard, TempDir, check_action_fail, read_test_yaml, setup_fs};
 
 #[test]
 fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs)?;
-  // SAFETY: Test-only environment variable toggling.
-  unsafe {
-    env::set_var("DOTFILES_TESTING_ENV_VAR", "true");
-    env::set_var("TESTING_ONLY_FAKE_CI", "true");
-  }
+  let mut env = EnvGuard::lock();
+  env.set("DOTFILES_TESTING_ENV_VAR", "true");
+  env.set("TESTING_ONLY_FAKE_CI", "true");
   let action = FakeCreateAction::new(
     fs.clone(),
     true,
@@ -48,16 +46,9 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
   action.check_conditions_and_execute()?;
   assert!(!fs.is_dir("/home/user/target"));
 
-  // SAFETY: Test-only environment variable toggling.
-  unsafe {
-    env::remove_var("TESTING_ONLY_FAKE_CI");
-  }
+  env.remove("TESTING_ONLY_FAKE_CI");
   action.check_conditions_and_execute()?;
   assert!(fs.is_dir("/home/user/target"));
-  // SAFETY: Test-only environment variable toggling.
-  unsafe {
-    env::remove_var("DOTFILES_TESTING_ENV_VAR");
-  }
   Ok(())
 }
 
@@ -314,20 +305,10 @@ fn create_dir_fails_when_regular_file_exists() {
 #[cfg(unix)]
 #[test]
 fn create_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
-  use std::fs as std_fs;
   use std::process::Command;
-  use std::time::{SystemTime, UNIX_EPOCH};
 
-  let nanos = SystemTime::now()
-    .duration_since(UNIX_EPOCH)
-    .unwrap()
-    .as_nanos();
-  let tmp = env::temp_dir().join(format!(
-    "dotfiles_create_idem_{}_{}",
-    std::process::id(),
-    nanos
-  ));
-  std_fs::create_dir_all(&tmp).unwrap();
+  let tmp_dir = TempDir::new("dotfiles_create_idem");
+  let tmp = tmp_dir.path();
 
   let fs = FakeFileSystem::new();
   let plain = FakeCreateAction::new(
@@ -335,9 +316,15 @@ fn create_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     false,
     String::from("plain_dir"),
     false,
-    tmp.clone(),
+    tmp.to_path_buf(),
   );
-  let nested = FakeCreateAction::new(fs, false, String::from("nested/sub dir"), true, tmp.clone());
+  let nested = FakeCreateAction::new(
+    fs,
+    false,
+    String::from("nested/sub dir"),
+    true,
+    tmp.to_path_buf(),
+  );
 
   let mut lines = vec!["#!/bin/zsh".to_owned(), "set -eu".to_owned()];
   lines.extend(plain.generate_script()?);
@@ -348,7 +335,7 @@ fn create_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     let out = Command::new("zsh")
       .arg("-c")
       .arg(&script)
-      .current_dir(&tmp)
+      .current_dir(tmp)
       .output()
       .unwrap();
     assert!(
@@ -360,6 +347,5 @@ fn create_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   assert!(tmp.join("plain_dir").is_dir());
   assert!(tmp.join("nested/sub dir").is_dir());
 
-  std_fs::remove_dir_all(&tmp).unwrap();
   Ok(())
 }

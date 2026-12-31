@@ -26,10 +26,13 @@ use dotfiles_core::yaml_util::read_yaml_file;
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
 use std::env;
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
 use strict_yaml_rust::StrictYaml;
 
 #[cfg(unix)]
@@ -42,42 +45,101 @@ pub use fake_apt::FakeAptEnv;
 #[cfg(unix)]
 pub use fake_brew::FakeBrewEnv;
 
-/// Synchronizes tests that temporarily modify `PATH`.
-pub static PATH_LOCK: Mutex<()> = Mutex::new(());
+/// Synchronizes tests that temporarily modify process environment variables.
+pub static ENV_LOCK: Mutex<()> = Mutex::new(());
 
-/// RAII guard that holds [`PATH_LOCK`] and restores `PATH` when dropped.
-#[cfg(unix)]
-pub struct PathGuard {
-  prev_path: Option<String>,
+/// RAII guard that holds [`ENV_LOCK`] and restores modified environment variables when dropped.
+pub struct EnvGuard {
+  saved: Vec<(&'static str, Option<String>)>,
   _lock: MutexGuard<'static, ()>,
 }
 
-#[cfg(unix)]
-impl Drop for PathGuard {
-  fn drop(&mut self) {
-    // SAFETY: Protected by `_lock` (`PATH_LOCK`), which is dropped after this method returns.
+impl EnvGuard {
+  /// Acquires [`ENV_LOCK`] for this test binary.
+  pub fn lock() -> Self {
+    let lock = ENV_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+    Self {
+      saved: Vec::new(),
+      _lock: lock,
+    }
+  }
+
+  fn record_original(&mut self, key: &'static str) {
+    if !self.saved.iter().any(|(saved_key, _)| *saved_key == key) {
+      self.saved.push((key, env::var(key).ok()));
+    }
+  }
+
+  /// Sets an environment variable and saves its prior value to be restored on drop.
+  pub fn set(&mut self, key: &'static str, value: &str) {
+    self.record_original(key);
+    // SAFETY: Serialized across tests in this binary via `ENV_LOCK`.
     unsafe {
-      match &self.prev_path {
-        Some(p) => env::set_var("PATH", p),
-        None => env::remove_var("PATH"),
+      env::set_var(key, value);
+    }
+  }
+
+  /// Removes an environment variable and saves its prior value to be restored on drop.
+  pub fn remove(&mut self, key: &'static str) {
+    self.record_original(key);
+    // SAFETY: Serialized across tests in this binary via `ENV_LOCK`.
+    unsafe {
+      env::remove_var(key);
+    }
+  }
+}
+
+impl Drop for EnvGuard {
+  fn drop(&mut self) {
+    for (key, prev) in self.saved.iter().rev() {
+      // SAFETY: Protected by `_lock` (`ENV_LOCK`), which is dropped after this method returns.
+      unsafe {
+        match prev {
+          Some(val) => env::set_var(key, val),
+          None => env::remove_var(key),
+        }
       }
     }
   }
 }
 
-/// Prepends `dir` to `PATH` while holding [`PATH_LOCK`], restoring it when the returned guard drops.
+/// Prepends `dir` to `PATH` while holding [`ENV_LOCK`], restoring it when the returned guard drops.
 #[cfg(unix)]
-pub fn prepend_to_path(dir: &Path) -> PathGuard {
-  let lock = PATH_LOCK.lock().unwrap();
-  let prev_path = env::var("PATH").ok();
-  let new_path = format!("{}:{}", dir.display(), prev_path.as_deref().unwrap_or(""));
-  // SAFETY: Synchronized by `PATH_LOCK`.
-  unsafe {
-    env::set_var("PATH", &new_path);
+pub fn prepend_to_path(dir: &Path) -> EnvGuard {
+  let mut guard = EnvGuard::lock();
+  let new_path = format!("{}:{}", dir.display(), env::var("PATH").unwrap_or_default());
+  guard.set("PATH", &new_path);
+  guard
+}
+
+/// Unique temporary directory that is automatically deleted on drop.
+pub struct TempDir {
+  path: PathBuf,
+}
+
+impl TempDir {
+  /// Creates a new uniquely named temporary directory under `std::env::temp_dir()`.
+  pub fn new(prefix: &str) -> Self {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let nanos = SystemTime::now()
+      .duration_since(UNIX_EPOCH)
+      .unwrap()
+      .as_nanos();
+    let path = env::temp_dir().join(format!("{prefix}_{}_{}_{}", std::process::id(), nanos, seq));
+    fs::create_dir_all(&path).unwrap();
+    Self { path }
   }
-  PathGuard {
-    prev_path,
-    _lock: lock,
+
+  /// Returns the path of the temporary directory.
+  pub fn path(&self) -> &Path {
+    &self.path
+  }
+}
+
+impl Drop for TempDir {
+  fn drop(&mut self) {
+    let _ = fs::remove_dir_all(&self.path);
   }
 }
 
