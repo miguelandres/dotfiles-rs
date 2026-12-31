@@ -36,7 +36,7 @@ pub fn convert_path_to_absolute(
   file_name: &Path,
   current_dir: Option<&Path>,
 ) -> Result<PathBuf, DotfilesError> {
-  let path = process_home_dir_in_path(&PathBuf::from(file_name));
+  let path = process_home_dir_in_path(file_name);
   Ok(if path.is_absolute() {
     path
   } else {
