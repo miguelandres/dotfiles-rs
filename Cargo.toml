@@ -13,16 +13,16 @@ authors = ["Miguel Barreto <miguelandres@users.noreply.github.com>"]
 edition = "2024"
 
 [workspace.dependencies]
-clap = { version = "4.0.13", features = ["derive"] }
+clap = { version = "4.6.10", features = ["derive"] }
 dotfiles_actions = { path = "dotfiles_actions" }
 dotfiles_core = { path = "dotfiles_core" }
 dotfiles_processor = { path = "dotfiles_processor" }
 filesystem = { git = "https://github.com/miguelandres/filesystem-rs" }
-getset = "0.1.2"
-log = "0.4.14"
-simplelog = "^0.12.0"
-strict-yaml-rust = "0.2.0"
-tempfile = "3"
+getset = "0.1.8"
+log = "0.4.35"
+simplelog = "0.12.2"
+strict-yaml-rust = "0.2.2"
+tempfile = "3.27.0"
 
 [profile.release]
 lto = true
