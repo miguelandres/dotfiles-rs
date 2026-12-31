@@ -5,9 +5,9 @@ authors.workspace = true
 edition.workspace = true
 
 [dependencies]
-clap = { version = "4.0.13", features = ["derive"] }
-dotfiles_core = { path = "../dotfiles_core" }
-dotfiles_actions = { path = "../dotfiles_actions" }
-getset = "0.1.2"
-log = "0.4.14"
-strict-yaml-rust = "0.2.0"
+clap.workspace = true
+dotfiles_actions.workspace = true
+dotfiles_core.workspace = true
+getset.workspace = true
+log.workspace = true
+strict-yaml-rust.workspace = true
