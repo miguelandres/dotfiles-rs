@@ -4,6 +4,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v3.2.0] - 2026-12-31
+### :sparkles: New Features
+- [`414b46e`](https://github.com/miguelandres/dotfiles-rs/commit/414b46e7ca63d687699c3671da9681ee1e1ca40f) - **scripts**: add colored log_file and log_step helper functions *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :bug: Bug Fixes
+- [`5156700`](https://github.com/miguelandres/dotfiles-rs/commit/5156700f9ebb4d8487c4de866e2a4d09bad4bdf9) - **exec**: run ExecAction::execute with zsh and explicit cwd *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`54925c8`](https://github.com/miguelandres/dotfiles-rs/commit/54925c864f668d1f8b85311b1a1f803b9d502d0e) - **actions**: reject unknown keys in action step YAML *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`d1f1c40`](https://github.com/miguelandres/dotfiles-rs/commit/d1f1c400fa661d5d04909e94cc27dcbf94ffede3) - **brew**: reject mutually exclusive force_casks and adopt_casks at parse time *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`e9492ed`](https://github.com/miguelandres/dotfiles-rs/commit/e9492ed22fb6cacd1425a7253fac7d1dd399841a) - **processor**: detect cycles during subconfig parsing *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`ede3680`](https://github.com/miguelandres/dotfiles-rs/commit/ede3680a8f73057ea02711ea83bf9280e63100c8) - **link**: guard against symlink loops in resolve_symlink_target *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`025cbfc`](https://github.com/miguelandres/dotfiles-rs/commit/025cbfc8d040430309a211371f501ad0d5e11c0a) - **link**: add -- option separators in generated shell scripts *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`15da8af`](https://github.com/miguelandres/dotfiles-rs/commit/15da8af6547cc80ec9121bffadea804a2df9486d) - **ci**: clean tests/scratch_dir between smoke test runs *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :zap: Performance Improvements
+- [`9a0466f`](https://github.com/miguelandres/dotfiles-rs/commit/9a0466f37d09b19f2dd5e4e25317ba50096b342f) - **brew**: remove per-item brew list fallbacks and skip existing taps *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`433d16a`](https://github.com/miguelandres/dotfiles-rs/commit/433d16ace37f5e4ebc1e0ffaae9a84dd67ebfa6e) - **actions**: replace which subprocesses with in-process PATH lookup *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`daf990c`](https://github.com/miguelandres/dotfiles-rs/commit/daf990c81ed0edede70befa2c709ea2da4fda098) - **release**: enable LTO, single codegen unit, and symbol stripping *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :recycle: Refactors
+- [`dc5bcc1`](https://github.com/miguelandres/dotfiles-rs/commit/dc5bcc1842ae73ac3462fdc9ae50f225a4ca34d7) - drop subprocess dependency in favor of std::process::Command *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`0cf3a6a`](https://github.com/miguelandres/dotfiles-rs/commit/0cf3a6a95bd6827cdc2b0aa21680b1feb780c3e8) - **yaml**: extract strict YamlHashReader for action and defaults parsing *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`9239829`](https://github.com/miguelandres/dotfiles-rs/commit/923982950781c456e0213388c343b8a3a0d1c72c) - **brew**: consolidate script helpers and pass BrewDefaults to BrewAction::new *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`d7008a1`](https://github.com/miguelandres/dotfiles-rs/commit/d7008a1371fc10afdb6ba5043d954a90ffe1c79e) - unify Action::check_conditions_and_execute and Step::execute via Action::name *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`727a477`](https://github.com/miguelandres/dotfiles-rs/commit/727a47721378a9ff531e2203c0da0ecc07192dab) - **scripts**: clarify zsh doc comments and use runtime uname checks in install scripts *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`f9bbfdb`](https://github.com/miguelandres/dotfiles-rs/commit/f9bbfdbae5d5f91073c2ac397825f25794d01461) - replace derivative crate with manual Debug and PartialEq impls *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`5b2e0ed`](https://github.com/miguelandres/dotfiles-rs/commit/5b2e0ed71f6fe4f720028185fbfe9745cae03169) - drop home crate in favor of std::env::home_dir *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`d609c64`](https://github.com/miguelandres/dotfiles-rs/commit/d609c6435cd54788109addced960acf550340ccf) - trim unused public APIs, getters, and thin helpers *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :white_check_mark: Tests
+- [`229dea4`](https://github.com/miguelandres/dotfiles-rs/commit/229dea4e6b6674e049ade4b0f15a86975d2c89ad) - use tempfile::TempDir instead of hand-rolled temp directories *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`71343ca`](https://github.com/miguelandres/dotfiles-rs/commit/71343ca58353bf5486668594ccd5e338a9fe977c) - remove redundant #![cfg(test)] from integration tests *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :wrench: Chores
+- [`ac493e0`](https://github.com/miguelandres/dotfiles-rs/commit/ac493e0c2e1076b3e588a41becd8868811bb759f) - **ci**: simplify release workflows and remove unused outputs *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`43018df`](https://github.com/miguelandres/dotfiles-rs/commit/43018df53f15d74c96ebdccab8307d67023542ec) - **ci**: clean up doc and security workflows and enforce fmt/clippy *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`53cf0ff`](https://github.com/miguelandres/dotfiles-rs/commit/53cf0ffe0b9d0b94a0266a71ca3f4c0d4d3fd7ac) - **vscode**: remove stale RLS setting and broken launch config *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`584477e`](https://github.com/miguelandres/dotfiles-rs/commit/584477e0bf60f71e476e47ff34c9f505596dee3c) - **pre-commit**: fix perl in-place flags and use local cargo hooks *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`98462ee`](https://github.com/miguelandres/dotfiles-rs/commit/98462ee6686a476cae93480e5e4da76af65e5fd8) - track Cargo.lock and remove Cargo.toml boilerplate *(commit by [@miguelandres](https://github.com/miguelandres))*
+- [`21693a5`](https://github.com/miguelandres/dotfiles-rs/commit/21693a509106f924a77674735887455d5571897e) - bump workspace version to 3.2.0 *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+
 ## [v3.1.0] - 2026-12-31
 ### :sparkles: New Features
 - [`142f0a4`](https://github.com/miguelandres/dotfiles-rs/commit/142f0a48d6d43b9d4ced95234b64b4d03f4f9d7a) - ensure all non-exec actions and generated scripts are idempotent *(PR [#47](https://github.com/miguelandres/dotfiles-rs/pull/47) by [@miguelandres](https://github.com/miguelandres))*
@@ -99,3 +140,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v3.0.1]: https://github.com/miguelandres/dotfiles-rs/compare/v3.0.0...v3.0.1
 [v3.0.2]: https://github.com/miguelandres/dotfiles-rs/compare/v3.0.1...v3.0.2
 [v3.1.0]: https://github.com/miguelandres/dotfiles-rs/compare/v3.0.2...v3.1.0
+[v3.2.0]: https://github.com/miguelandres/dotfiles-rs/compare/v3.1.0...v3.2.0
