@@ -18,20 +18,20 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
-      # When rustup is updated, it tries to replace its binary, which on Windows is somehow locked.
-      # This can result in the CI failure, see: https://github.com/rust-lang/rustup/issues/3029
       - name: Setup rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: security-analyses--branch--${{ github.ref }}
+      - name: Check formatting
+        run: cargo fmt --check
       - name: Install required cargo
         run: cargo install clippy-sarif sarif-fmt
-      - name: Run rust-clippy
+      - name: Run rust-clippy (SARIF)
         run: cargo clippy
-          --all-features
+          --all-targets
           --message-format=json | clippy-sarif | tee rust-clippy-results.sarif | sarif-fmt
         continue-on-error: true
       - name: Upload analysis results to GitHub
@@ -39,6 +39,8 @@ jobs:
         with:
           sarif_file: rust-clippy-results.sarif
           wait-for-processing: true
+      - name: Enforce clippy lints
+        run: cargo clippy --all-targets -- -D warnings
       - name: Run DevSkim scanner
         uses: microsoft/DevSkim-Action@v1
 
