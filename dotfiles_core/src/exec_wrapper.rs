@@ -27,22 +27,19 @@ use std::process::{Command, ExitStatus};
 
 use crate::error::{DotfilesError, execution_error};
 
-/// Executes the `cmd` and waits for it to finish.
+/// Executes `cmd` and waits for it to finish.
 ///
-/// If the execution returns a [std::io::Error] then it uses the `io_error_message`
-/// for the message in a DotfilesError.
+/// If spawning or waiting on the command returns a [`std::io::Error`], `io_error_message` is used
+/// to build a [`DotfilesError`].
 ///
-/// If the execution finishes but in an error state, then it uses the
-/// `error_while_running_message` instead.
-pub fn execute_commands(
-  cmds: Vec<Command>,
+/// If the command exits with a non-success status, `error_while_running_message` is used instead.
+pub fn execute_command(
+  cmd: &mut Command,
   io_error_message: &str,
   error_while_running_message: &str,
 ) -> Result<(), DotfilesError> {
-  cmds.into_iter().try_for_each(|mut cmd| {
-    trace!("Spawning command: {cmd:?}");
-    handle_exec_error(cmd.status(), io_error_message, error_while_running_message)
-  })
+  trace!("Spawning command: {cmd:?}");
+  handle_exec_error(cmd.status(), io_error_message, error_while_running_message)
 }
 
 fn handle_exec_error(
@@ -53,16 +50,22 @@ fn handle_exec_error(
   result.map_or_else(
     |err| {
       Err(DotfilesError::from(
-        io_error_message.into(),
+        format!("{io_error_message}: {err}"),
         execution_error(Some(err), None),
       ))
     },
     |status| match status.success() {
       true => Ok(()),
-      false => Err(DotfilesError::from(
-        format!("{error_while_running_message}, {status:?}"),
-        execution_error(None, Some(status)),
-      )),
+      false => {
+        let failure_detail = status.code().map_or_else(
+          || format!("{status:?}"),
+          |code| format!("error code {code}"),
+        );
+        Err(DotfilesError::from(
+          format!("{error_while_running_message} ({failure_detail})"),
+          execution_error(None, Some(status)),
+        ))
+      }
     },
   )
 }

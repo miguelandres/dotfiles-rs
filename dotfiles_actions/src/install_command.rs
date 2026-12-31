@@ -21,7 +21,7 @@
 
 //! Common representation for package-manager commands (e.g. `brew`, `apt`, `mas`).
 
-use dotfiles_core::{error::DotfilesError, exec_wrapper::execute_commands, shell::shell_escape};
+use dotfiles_core::{error::DotfilesError, exec_wrapper::execute_command, shell::shell_escape};
 use getset::{CopyGetters, Getters};
 use log::{debug, info};
 use std::process::Command;
@@ -86,8 +86,8 @@ impl InstallCommand {
     debug!("Running command: {}", self.to_shell_command());
     let mut cmd = Command::new(self.program);
     cmd.args(&self.args);
-    execute_commands(
-      vec![cmd],
+    execute_command(
+      &mut cmd,
       &format!("Couldn't {} {}", self.action_name, item_list),
       &format!(
         "Unexpected error while {} {}",

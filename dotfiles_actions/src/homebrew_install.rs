@@ -24,7 +24,7 @@
 
 use dotfiles_core::action::Action;
 use dotfiles_core::error::DotfilesError;
-use dotfiles_core::exec_wrapper::execute_commands;
+use dotfiles_core::exec_wrapper::execute_command;
 #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
 use dotfiles_core::path::process_home_dir_in_path;
 use dotfiles_core::path::{find_executable_in_path, is_executable_file};
@@ -116,8 +116,8 @@ impl Action for HomebrewInstallAction {
       let script = crate::fetch_install_script(HOMEBREW_INSTALL_SCRIPT_URL, "Homebrew")?;
       let mut cmd = Command::new("/bin/bash");
       cmd.arg("-c").arg(script);
-      let result = execute_commands(
-        vec![cmd],
+      let result = execute_command(
+        &mut cmd,
         "Error running homebrew installer",
         "Couldn't run homebrew installer",
       );

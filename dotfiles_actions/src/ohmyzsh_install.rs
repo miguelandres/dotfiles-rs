@@ -23,7 +23,7 @@
 
 use dotfiles_core::action::Action;
 use dotfiles_core::error::{DotfilesError, ErrorType};
-use dotfiles_core::exec_wrapper::execute_commands;
+use dotfiles_core::exec_wrapper::execute_command;
 use dotfiles_core::path::{find_executable_in_path, process_home_dir_in_path};
 use log::{debug, info};
 use std::path::Path;
@@ -85,8 +85,9 @@ impl Action for OhMyZshInstallAction {
         cmd.args(["install", "zsh"]);
         cmd
       };
-      execute_commands(
-        vec![cmd],
+      let mut cmd = cmd;
+      execute_command(
+        &mut cmd,
         "Couldn't run zsh installation",
         "Unexpected error while running zsh installation",
       )?;
@@ -106,8 +107,8 @@ impl Action for OhMyZshInstallAction {
       })?;
       let mut cmd = Command::new("chsh");
       cmd.arg("-s").arg(&zsh_path);
-      execute_commands(
-        vec![cmd],
+      execute_command(
+        &mut cmd,
         "Couldn't run chsh to set the shell to zsh",
         "Unexpected error while running chsh to set the shell to zsh",
       )?;
@@ -120,8 +121,8 @@ impl Action for OhMyZshInstallAction {
       .env("CHSH", "no")
       .arg("-c")
       .arg(script);
-    execute_commands(
-      vec![cmd],
+    execute_command(
+      &mut cmd,
       "Couldn't install ohmyzsh",
       "Unexpected error while installing ohmyzsh",
     )

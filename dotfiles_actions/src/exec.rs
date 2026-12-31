@@ -26,7 +26,8 @@ use std::process::Command;
 
 use dotfiles_core::Action;
 use dotfiles_core::action::SKIP_IN_CI_SETTING;
-use dotfiles_core::error::{DotfilesError, execution_error};
+use dotfiles_core::error::DotfilesError;
+use dotfiles_core::exec_wrapper::execute_command;
 use dotfiles_core::shell::shell_escape;
 use dotfiles_core::yaml_util::YamlHashReader;
 use getset::{CopyGetters, Getters};
@@ -117,36 +118,16 @@ impl Action for ExecAction {
         self.command
       );
     }
-    Command::new("zsh")
+    let mut cmd = Command::new("zsh");
+    cmd
       .arg("-c")
       .arg(&self.command)
-      .current_dir(&self.current_dir)
-      .status()
-      .map_or_else(
-        |err| {
-          Err(DotfilesError::from(
-            format!(
-              "Couldn't run command `{}`, failed with error {}",
-              self.command(),
-              err
-            ),
-            execution_error(Some(err), None),
-          ))
-        },
-        |status| match status.success() {
-          true => Ok(()),
-          false => {
-            let failure_detail = status.code().map_or_else(
-              || format!("{status:?}"),
-              |code| format!("error code {code}"),
-            );
-            Err(DotfilesError::from(
-              format!("Command `{}` failed with {failure_detail}", self.command()),
-              execution_error(None, Some(status)),
-            ))
-          }
-        },
-      )
+      .current_dir(&self.current_dir);
+    execute_command(
+      &mut cmd,
+      &format!("Couldn't run command `{}`", self.command()),
+      &format!("Command `{}` failed", self.command()),
+    )
   }
 
   fn skip_in_ci(&self) -> bool {
