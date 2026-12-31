@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use dotfiles_core::Action;
-use dotfiles_core::path::{convert_path_to_absolute, relative_path};
+use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::shell::shell_escape;
 
 use dotfiles_actions::ohmyzsh_install::OhMyZshInstallAction;
@@ -34,7 +34,7 @@ use dotfiles_actions::homebrew_install::HomebrewInstallAction;
 use log::info;
 
 use crate::{
-  context::Context,
+  context::{Context, display_relative_path},
   flags::{Command, FlagData, LogLevelFilter},
 };
 
@@ -44,15 +44,7 @@ fn sanitize_cli_path(raw: &str, abs_path: &Path, base_dir: &Path) -> String {
   if !Path::new(raw).is_absolute() {
     return raw.to_owned();
   }
-  relative_path(base_dir, abs_path)
-    .and_then(|p| p.to_str().map(ToOwned::to_owned))
-    .or_else(|| {
-      abs_path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .map(ToOwned::to_owned)
-    })
-    .unwrap_or_else(|| raw.to_owned())
+  display_relative_path(base_dir, abs_path, raw)
 }
 
 fn format_generate_script_command(
