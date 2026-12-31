@@ -21,7 +21,6 @@
 
 #![cfg(test)]
 
-use std::convert::TryFrom;
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command as StdCommand;

@@ -23,7 +23,6 @@ use dotfiles_core::error::DotfilesError;
 use dotfiles_processor::context::Context;
 use dotfiles_processor::step::Step;
 use std::{
-  convert::TryFrom,
   fs,
   path::PathBuf,
   str::FromStr,
