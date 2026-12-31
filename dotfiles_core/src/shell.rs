@@ -42,21 +42,24 @@ pub fn shell_escape(value: &str) -> String {
   format!("'{}'", value.replace('\'', "'\\''"))
 }
 
+fn shell_escape_tilde_path(path: &str) -> Option<String> {
+  if path == "~" {
+    return Some("\"$HOME\"".to_owned());
+  }
+  let rest = path.strip_prefix("~/")?;
+  if rest.is_empty() {
+    Some("\"$HOME\"".to_owned())
+  } else {
+    Some(format!("\"$HOME\"/{}", shell_escape(rest)))
+  }
+}
+
 /// Formats a path for use in a POSIX shell script relative to the current working directory.
 ///
 /// Preserves `~` prefixes as `"$HOME"` and leaves relative paths relative (assuming `$PWD` is the
 /// directory of the corresponding configuration file).
 pub fn shell_escape_relative_path(path: &str) -> String {
-  if path == "~" {
-    return "\"$HOME\"".to_owned();
-  }
-  if let Some(rest) = path.strip_prefix("~/") {
-    if rest.is_empty() {
-      return "\"$HOME\"".to_owned();
-    }
-    return format!("\"$HOME\"/{}", shell_escape(rest));
-  }
-  shell_escape(path)
+  shell_escape_tilde_path(path).unwrap_or_else(|| shell_escape(path))
 }
 
 /// Formats a path so that it resolves to an absolute path at runtime in a POSIX shell script,
@@ -66,14 +69,8 @@ pub fn shell_escape_relative_path(path: &str) -> String {
 /// * Relative paths -> `"$PWD"` / `"$PWD"/...`
 /// * Explicit absolute paths -> escaped as-is
 pub fn shell_escape_runtime_absolute_path(path: &str) -> String {
-  if path == "~" {
-    return "\"$HOME\"".to_owned();
-  }
-  if let Some(rest) = path.strip_prefix("~/") {
-    if rest.is_empty() {
-      return "\"$HOME\"".to_owned();
-    }
-    return format!("\"$HOME\"/{}", shell_escape(rest));
+  if let Some(escaped) = shell_escape_tilde_path(path) {
+    return escaped;
   }
   if Path::new(path).is_absolute() {
     return shell_escape(path);
