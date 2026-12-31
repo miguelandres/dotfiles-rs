@@ -21,7 +21,6 @@
 
 //! This module contains the [OhMyZshInstallAction] that sets up ohmyzsh
 
-#![cfg(unix)]
 use dotfiles_core::action::Action;
 use dotfiles_core::error::DotfilesError;
 use dotfiles_core::exec_wrapper::execute_commands;

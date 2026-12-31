@@ -39,7 +39,6 @@ use filesystem::UnixFileSystem;
 use getset::CopyGetters;
 use getset::Getters;
 use log::{debug, info, trace};
-use std::format;
 use std::io;
 use std::io::ErrorKind;
 use std::path::Path;
