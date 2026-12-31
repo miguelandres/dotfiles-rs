@@ -479,8 +479,13 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
     plain.generate_script()?,
     vec![
       "[ -e \"$PWD\"/the_file ] || { printf 'Target %s does not exist\\n' \"$PWD\"/the_file >&2; exit 1; }",
-      "if [ -e \"$HOME\"/a_link ] || [ -L \"$HOME\"/a_link ]; then printf '%s already exists\\n' \"$HOME\"/a_link >&2; exit 1; fi",
-      "ln -s \"$PWD\"/the_file \"$HOME\"/a_link",
+      &[
+        "if [ ! -L \"$HOME\"/a_link ] || [ \"$(readlink \"$HOME\"/a_link)\" != \"$PWD\"/the_file ]; then",
+        "  if [ -e \"$HOME\"/a_link ] || [ -L \"$HOME\"/a_link ]; then printf '%s already exists\\n' \"$HOME\"/a_link >&2; exit 1; fi",
+        "  ln -s \"$PWD\"/the_file \"$HOME\"/a_link",
+        "fi",
+      ]
+      .join("\n"),
     ]
   );
 
@@ -503,9 +508,14 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
     full.generate_script()?,
     vec![
       "_target=\"$(resolve_symlink_target /tmp/sym)\"",
-      "mkdir -p \"$HOME\"/sub",
-      "rm -rf \"$HOME\"/sub/a_link",
-      "ln -s \"$_target\" \"$HOME\"/sub/a_link",
+      &[
+        "if [ ! -L \"$HOME\"/sub/a_link ] || [ \"$(readlink \"$HOME\"/sub/a_link)\" != \"$_target\" ]; then",
+        "  mkdir -p \"$HOME\"/sub",
+        "  rm -rf \"$HOME\"/sub/a_link",
+        "  ln -s \"$_target\" \"$HOME\"/sub/a_link",
+        "fi",
+      ]
+      .join("\n"),
     ]
   );
 
@@ -525,9 +535,288 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
   assert_eq!(
     relink.generate_script()?,
     vec![
-      "if [ -L /tmp/link ]; then rm -f /tmp/link; elif [ -e /tmp/link ]; then printf '%s already exists\\n' /tmp/link >&2; exit 1; fi",
-      "ln -s /tmp/target /tmp/link",
+      [
+        "if [ ! -L /tmp/link ] || [ \"$(readlink /tmp/link)\" != /tmp/target ]; then",
+        "  if [ -L /tmp/link ]; then rm -f /tmp/link; elif [ -e /tmp/link ]; then printf '%s already exists\\n' /tmp/link >&2; exit 1; fi",
+        "  ln -s /tmp/target /tmp/link",
+        "fi",
+      ]
+      .join("\n")
     ]
   );
+  Ok(())
+}
+
+#[test]
+fn link_is_idempotent_across_modes() -> Result<(), DotfilesError> {
+  let fs = FakeFileSystem::new();
+  setup_fs(&fs)?;
+  fs.create_file("/home/user/the_file", "content").unwrap();
+  fs.create_dir("/home/user/the_dir").unwrap();
+
+  // Plain link (force: false, relink: false) run twice
+  let plain = FakeLinkAction::new(
+    fs.clone(),
+    String::from("/home/user/plain_link"),
+    String::from("/home/user/the_file"),
+    LinkDefaults::default(),
+    PathBuf::from("/home/user"),
+  );
+  plain.execute()?;
+  plain.execute()?;
+  assert_eq!(
+    fs.get_symlink_src("/home/user/plain_link").unwrap(),
+    PathBuf::from("/home/user/the_file")
+  );
+
+  // Relink mode run twice
+  let relink = FakeLinkAction::new(
+    fs.clone(),
+    String::from("/home/user/relink_link"),
+    String::from("/home/user/the_file"),
+    LinkDefaults {
+      relink: true,
+      ..Default::default()
+    },
+    PathBuf::from("/home/user"),
+  );
+  relink.execute()?;
+  relink.execute()?;
+  assert_eq!(
+    fs.get_symlink_src("/home/user/relink_link").unwrap(),
+    PathBuf::from("/home/user/the_file")
+  );
+
+  // Force mode linking to a directory run twice
+  let force_dir = FakeLinkAction::new(
+    fs.clone(),
+    String::from("/home/user/dir_link"),
+    String::from("/home/user/the_dir"),
+    LinkDefaults {
+      force: true,
+      ..Default::default()
+    },
+    PathBuf::from("/home/user"),
+  );
+  force_dir.execute()?;
+  force_dir.execute()?;
+  assert_eq!(
+    fs.get_symlink_src("/home/user/dir_link").unwrap(),
+    PathBuf::from("/home/user/the_dir")
+  );
+  assert!(fs.is_dir("/home/user/the_dir"));
+  Ok(())
+}
+
+#[test]
+fn link_handles_broken_symlinks_idempotently() -> Result<(), DotfilesError> {
+  let fs = FakeFileSystem::new();
+  setup_fs(&fs)?;
+
+  // Dangling symlink created with ignore_missing_target: true, then executed again
+  let missing_plain = FakeLinkAction::new(
+    fs.clone(),
+    String::from("/home/user/dangling"),
+    String::from("/home/user/does_not_exist"),
+    LinkDefaults {
+      ignore_missing_target: true,
+      ..Default::default()
+    },
+    PathBuf::from("/home/user"),
+  );
+  missing_plain.execute()?;
+  missing_plain.execute()?;
+  assert_eq!(
+    fs.get_symlink_src("/home/user/dangling").unwrap(),
+    PathBuf::from("/home/user/does_not_exist")
+  );
+
+  // Dangling symlink pointing elsewhere fails without force/relink
+  let conflict = FakeLinkAction::new(
+    fs.clone(),
+    String::from("/home/user/dangling"),
+    String::from("/home/user/other_missing"),
+    LinkDefaults {
+      ignore_missing_target: true,
+      ..Default::default()
+    },
+    PathBuf::from("/home/user"),
+  );
+  check_action_fail(
+    &conflict,
+    "Should fail when dangling symlink points elsewhere without force/relink".into(),
+  );
+
+  // Relink replaces dangling symlink pointing elsewhere
+  let relink_dangling = FakeLinkAction::new(
+    fs.clone(),
+    String::from("/home/user/dangling"),
+    String::from("/home/user/other_missing"),
+    LinkDefaults {
+      relink: true,
+      ignore_missing_target: true,
+      ..Default::default()
+    },
+    PathBuf::from("/home/user"),
+  );
+  relink_dangling.execute()?;
+  relink_dangling.execute()?;
+  assert_eq!(
+    fs.get_symlink_src("/home/user/dangling").unwrap(),
+    PathBuf::from("/home/user/other_missing")
+  );
+  Ok(())
+}
+
+#[test]
+fn link_resolve_symlink_target_is_idempotent() -> Result<(), DotfilesError> {
+  let fs = FakeFileSystem::new();
+  setup_fs(&fs)?;
+  fs.create_dir("/home/user/real_target").unwrap();
+  fs.symlink("/home/user/real_target", "/home/user/mid_link")
+    .unwrap();
+
+  let action = FakeLinkAction::new(
+    fs.clone(),
+    String::from("/home/user/final_link"),
+    String::from("/home/user/mid_link"),
+    LinkDefaults {
+      resolve_symlink_target: true,
+      ..Default::default()
+    },
+    PathBuf::from("/home/user"),
+  );
+  action.execute()?;
+  action.execute()?;
+  assert_eq!(
+    fs.get_symlink_src("/home/user/final_link").unwrap(),
+    PathBuf::from("/home/user/real_target")
+  );
+  Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
+  use dotfiles_core::shell::resolve_symlink_target_shell_function;
+  use std::fs as std_fs;
+  use std::os::unix::fs::symlink as std_symlink;
+  use std::process::Command;
+  use std::time::{SystemTime, UNIX_EPOCH};
+
+  let nanos = SystemTime::now()
+    .duration_since(UNIX_EPOCH)
+    .unwrap()
+    .as_nanos();
+  let tmp = env::temp_dir().join(format!(
+    "dotfiles_link_idem_{}_{}",
+    std::process::id(),
+    nanos
+  ));
+  std_fs::create_dir_all(tmp.join("dir with spaces")).unwrap();
+  std_fs::write(tmp.join("dir with spaces/it's target.txt"), "hello").unwrap();
+  std_fs::create_dir_all(tmp.join("target_dir")).unwrap();
+  std_symlink("target_dir", tmp.join("mid_sym")).unwrap();
+
+  let fs = FakeFileSystem::new();
+  let actions = vec![
+    FakeLinkAction::new(
+      fs.clone(),
+      String::from("plain_link"),
+      String::from("dir with spaces/it's target.txt"),
+      LinkDefaults::default(),
+      tmp.clone(),
+    ),
+    FakeLinkAction::new(
+      fs.clone(),
+      String::from("sub/it's a link"),
+      String::from("dir with spaces/it's target.txt"),
+      LinkDefaults {
+        create_parent_dirs: true,
+        relink: true,
+        ..Default::default()
+      },
+      tmp.clone(),
+    ),
+    FakeLinkAction::new(
+      fs.clone(),
+      String::from("dir_link"),
+      String::from("target_dir"),
+      LinkDefaults {
+        force: true,
+        ..Default::default()
+      },
+      tmp.clone(),
+    ),
+    FakeLinkAction::new(
+      fs.clone(),
+      String::from("dangling_link"),
+      String::from("nonexistent_target"),
+      LinkDefaults {
+        ignore_missing_target: true,
+        ..Default::default()
+      },
+      tmp.clone(),
+    ),
+    FakeLinkAction::new(
+      fs,
+      String::from("resolved_link"),
+      String::from("mid_sym"),
+      LinkDefaults {
+        resolve_symlink_target: true,
+        ..Default::default()
+      },
+      tmp.clone(),
+    ),
+  ];
+
+  let mut lines = vec![
+    "#!/bin/zsh".to_owned(),
+    "set -eu".to_owned(),
+    resolve_symlink_target_shell_function(),
+  ];
+  for action in &actions {
+    lines.extend(action.generate_script()?);
+  }
+  let script = lines.join("\n");
+
+  for run in 1..=2 {
+    let out = Command::new("zsh")
+      .arg("-c")
+      .arg(&script)
+      .current_dir(&tmp)
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "link script failed on run {run}: {}",
+      String::from_utf8_lossy(&out.stderr)
+    );
+  }
+
+  let canonical_tmp = std_fs::canonicalize(&tmp).unwrap();
+  assert_eq!(
+    std_fs::canonicalize(std_fs::read_link(tmp.join("plain_link")).unwrap()).unwrap(),
+    canonical_tmp.join("dir with spaces/it's target.txt")
+  );
+  assert_eq!(
+    std_fs::canonicalize(std_fs::read_link(tmp.join("sub/it's a link")).unwrap()).unwrap(),
+    canonical_tmp.join("dir with spaces/it's target.txt")
+  );
+  assert_eq!(
+    std_fs::canonicalize(std_fs::read_link(tmp.join("dir_link")).unwrap()).unwrap(),
+    canonical_tmp.join("target_dir")
+  );
+  assert_eq!(
+    std_fs::canonicalize(std_fs::read_link(tmp.join("resolved_link")).unwrap()).unwrap(),
+    canonical_tmp.join("target_dir")
+  );
+  assert!(
+    std_fs::read_link(tmp.join("dangling_link"))
+      .unwrap()
+      .ends_with("nonexistent_target")
+  );
+
+  std_fs::remove_dir_all(&tmp).unwrap();
   Ok(())
 }

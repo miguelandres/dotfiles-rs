@@ -22,6 +22,8 @@
 #![cfg(test)]
 use std::path::PathBuf;
 
+#[cfg(unix)]
+use crate::utils::FakeAptEnv;
 use crate::utils::read_test_yaml;
 
 use dotfiles_actions::apt::AptDefaults;
@@ -46,13 +48,82 @@ fn apt_action_parsed() -> Result<(), DotfilesError> {
 
 #[test]
 fn apt_action_generates_script() -> Result<(), DotfilesError> {
+  let single = dotfiles_actions::apt::AptAction::new(false, vec!["fzf".into()]);
+  assert_eq!(
+    single.generate_script()?,
+    vec![
+      "[ \"$(dpkg-query -W -f='${Status}' fzf 2>/dev/null || true)\" = 'install ok installed' ] || sudo apt install -y fzf"
+    ]
+  );
+
   let action = dotfiles_actions::apt::AptAction::new(false, vec!["fzf".into(), "zsh".into()]);
   assert_eq!(
     action.generate_script()?,
-    vec!["sudo apt install -y fzf zsh"]
+    vec![
+      [
+        "_installed_packages=\"$(dpkg-query -W -f='${Package}\\t${Status}\\n' fzf zsh 2>/dev/null | awk -F '\\t' '$2 == \"install ok installed\" {print $1}' || true)\"",
+        "_missing_packages=()",
+        "for _pkg in fzf zsh; do",
+        "  printf '%s\\n' \"$_installed_packages\" | grep -qxF -- \"$_pkg\" || _missing_packages+=(\"$_pkg\")",
+        "done",
+        "if [ \"${#_missing_packages[@]}\" -gt 0 ]; then",
+        "  sudo apt install -y \"${_missing_packages[@]}\"",
+        "fi",
+      ]
+      .join("\n")
+    ]
   );
 
   let empty = dotfiles_actions::apt::AptAction::new(true, vec![]);
   assert!(empty.generate_script_with_conditions()?.is_empty());
+  Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn apt_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
+  use std::fs;
+  use std::process::Command;
+
+  let env = FakeAptEnv::new("dotfiles_apt_idem");
+  let action = dotfiles_actions::apt::AptAction::new(false, vec!["fzf".into(), "zsh".into()]);
+  let mut lines = vec!["#!/bin/zsh".to_owned(), "set -eu".to_owned()];
+  lines.extend(action.generate_script()?);
+  let script = lines.join("\n");
+  let path_env = env.path_env();
+
+  for run in 1..=2 {
+    let out = Command::new("zsh")
+      .arg("-c")
+      .arg(&script)
+      .env("PATH", &path_env)
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "apt script failed on run {run}: {}",
+      String::from_utf8_lossy(&out.stderr)
+    );
+  }
+
+  let log = fs::read_to_string(env.state_dir.join("apt.log")).unwrap();
+  assert_eq!(log.lines().count(), 2);
+  Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn apt_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> {
+  use std::fs;
+
+  let env = FakeAptEnv::new("dotfiles_apt_exec_idem");
+  let _path_guard = crate::utils::prepend_to_path(&env.bin_dir);
+
+  let action = dotfiles_actions::apt::AptAction::new(false, vec!["fzf".into(), "zsh".into()]);
+  action.execute()?;
+  action.execute()?;
+
+  let log = fs::read_to_string(env.state_dir.join("apt.log")).unwrap();
+  assert_eq!(log.lines().count(), 2);
   Ok(())
 }

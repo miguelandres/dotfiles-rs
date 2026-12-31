@@ -26,6 +26,7 @@ use derivative::Derivative;
 use dotfiles_core::error::DotfilesError;
 use dotfiles_core::error::ErrorType;
 use dotfiles_core::path::convert_path_to_absolute;
+use dotfiles_core::path::normalize_path;
 use dotfiles_core::path::process_home_dir_in_path;
 use dotfiles_core::shell::{
   shell_escape_relative_parent_path, shell_escape_relative_path, shell_escape_runtime_absolute_path,
@@ -194,19 +195,31 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
       action: &'_ LinkAction<F>,
       path: PathBuf,
       mut target: PathBuf,
-    ) -> io::Result<()> {
-      let target_exists = fs.is_dir(&target) || fs.is_file(&target);
-      let path_exists = fs.is_dir(&path) || fs.is_file(&path);
-      let path_is_symlink = fs.get_symlink_src(&path).is_ok();
-      let target_is_symlink = fs.get_symlink_src(&target).is_ok();
-      if target_is_symlink && action.resolve_symlink_target() {
+    ) -> io::Result<bool> {
+      if action.resolve_symlink_target() && fs.get_symlink_src(&target).is_ok() {
         fn resolve_symlink_target<F: FileSystem + UnixFileSystem, P: AsRef<Path>>(
           fs: &'_ F,
           link_path: P,
         ) -> io::Result<PathBuf> {
           match fs.get_symlink_src(link_path.as_ref()) {
-            Ok(link_target) => resolve_symlink_target(fs, link_target),
-            Err(e) if [ErrorKind::IsADirectory, ErrorKind::InvalidInput].contains(&e.kind()) => {
+            Ok(link_target) => {
+              let next = if link_target.is_absolute() {
+                link_target
+              } else if let Some(parent) = link_path.as_ref().parent() {
+                parent.join(link_target)
+              } else {
+                link_target
+              };
+              resolve_symlink_target(fs, next)
+            }
+            Err(e)
+              if [
+                ErrorKind::IsADirectory,
+                ErrorKind::InvalidInput,
+                ErrorKind::NotFound,
+              ]
+              .contains(&e.kind()) =>
+            {
               Ok(PathBuf::from(link_path.as_ref()))
             }
             Err(e) => Err(e),
@@ -220,53 +233,77 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
         );
         target = resolved;
       }
-      if target_exists || action.ignore_missing_target() {
-        let parent = path.parent().unwrap();
-        if !fs.is_dir(parent) && action.create_parent_dirs() {
-          debug!("Creating parent directories {}", parent.display());
-          fs.create_dir_all(parent)?;
-        }
-        match (
-          path_exists,
-          action.force(),
-          fs.is_dir(&path),
-          path_is_symlink,
-          action.relink(),
-        ) {
-          (true, true, true, _, _) => {
-            debug!("Removing existing directory {} (force)", path.display());
-            fs.remove_dir_all(&path)?;
-          }
-          (true, true, false, _, _) => {
-            debug!("Removing existing file {} (force)", path.display());
-            fs.remove_file(&path)?;
-          }
-          (true, false, _, true, true) => {
-            debug!("Removing existing symlink {} (relink)", path.display());
-            fs.remove_file(&path)?;
-          }
-          (true, false, _, true, false) =>
-          // path exists, no force, is symlink, no relink
-          {
-            return Err(io::Error::new(
-              ErrorKind::AlreadyExists,
-              format!(
-                "{:?} already exists. Use `force` to delete a file/directory or `relink` to recreate a symlink",
-                path
-              ),
-            ));
-          }
-          _ => (),
-        }
-        fs.symlink(&target, &path)
-      } else {
-        Err(io::Error::new(
+
+      let target_exists = fs.is_dir(&target) || fs.is_file(&target);
+      if !target_exists && !action.ignore_missing_target() {
+        return Err(io::Error::new(
           ErrorKind::NotFound,
           format!(
             "Couldn't find target file {target:?} to link to, use `ignore_missing_target` to ignore",
           ),
-        ))
+        ));
       }
+
+      let existing_symlink_target = fs.get_symlink_src(&path).ok();
+      if let Some(ref existing) = existing_symlink_target {
+        let already_linked = *existing == target
+          || (existing.is_absolute()
+            && target.is_absolute()
+            && normalize_path(existing) == normalize_path(&target));
+        if already_linked {
+          return Ok(false);
+        }
+      }
+
+      let parent = path.parent().unwrap();
+      if !fs.is_dir(parent) && action.create_parent_dirs() {
+        debug!("Creating parent directories {}", parent.display());
+        fs.create_dir_all(parent)?;
+      }
+
+      if existing_symlink_target.is_some() {
+        if action.force() || action.relink() {
+          debug!("Removing existing symlink {}", path.display());
+          fs.remove_file(&path)?;
+        } else {
+          return Err(io::Error::new(
+            ErrorKind::AlreadyExists,
+            format!(
+              "{:?} already exists. Use `force` to delete a file/directory or `relink` to recreate a symlink",
+              path
+            ),
+          ));
+        }
+      } else if fs.is_dir(&path) {
+        if action.force() {
+          debug!("Removing existing directory {} (force)", path.display());
+          fs.remove_dir_all(&path)?;
+        } else {
+          return Err(io::Error::new(
+            ErrorKind::AlreadyExists,
+            format!(
+              "{:?} already exists. Use `force` to delete a file/directory or `relink` to recreate a symlink",
+              path
+            ),
+          ));
+        }
+      } else if fs.is_file(&path) {
+        if action.force() {
+          debug!("Removing existing file {} (force)", path.display());
+          fs.remove_file(&path)?;
+        } else {
+          return Err(io::Error::new(
+            ErrorKind::AlreadyExists,
+            format!(
+              "{:?} already exists. Use `force` to delete a file/directory or `relink` to recreate a symlink",
+              path
+            ),
+          ));
+        }
+      }
+
+      fs.symlink(&target, &path)?;
+      Ok(true)
     }
     let path: PathBuf = PathBuf::from(self.path());
     let mut path = process_home_dir_in_path(&path);
@@ -275,8 +312,15 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
     let mut target = process_home_dir_in_path(&target);
     target = convert_path_to_absolute(&target, Some(&self.current_dir))?;
     match create_symlink(&self.fs, self, path, target) {
-      Ok(()) => {
+      Ok(true) => {
         info!("Created symlink {} -> {}", self.path, self.target);
+        Ok(())
+      }
+      Ok(false) => {
+        debug!(
+          "Symlink {} -> {} already exists, skipping",
+          self.path, self.target
+        );
         Ok(())
       }
       Err(err) => Err(DotfilesError::from(
@@ -313,25 +357,31 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
       ));
     }
 
+    let mut link_block = vec![format!(
+      "if [ ! -L {path} ] || [ \"$(readlink {path})\" != {target_ref} ]; then"
+    )];
+
     if self.create_parent_dirs()
       && let Some(parent) = shell_escape_relative_parent_path(self.path())
     {
-      commands.push(format!("mkdir -p {parent}"));
+      link_block.push(format!("  mkdir -p {parent}"));
     }
 
     if self.force() {
-      commands.push(format!("rm -rf {path}"));
+      link_block.push(format!("  rm -rf {path}"));
     } else if self.relink() {
-      commands.push(format!(
-        "if [ -L {path} ]; then rm -f {path}; elif [ -e {path} ]; then printf '%s already exists\\n' {path} >&2; exit 1; fi"
+      link_block.push(format!(
+        "  if [ -L {path} ]; then rm -f {path}; elif [ -e {path} ]; then printf '%s already exists\\n' {path} >&2; exit 1; fi"
       ));
     } else {
-      commands.push(format!(
-        "if [ -e {path} ] || [ -L {path} ]; then printf '%s already exists\\n' {path} >&2; exit 1; fi"
+      link_block.push(format!(
+        "  if [ -e {path} ] || [ -L {path} ]; then printf '%s already exists\\n' {path} >&2; exit 1; fi"
       ));
     }
 
-    commands.push(format!("ln -s {target_ref} {path}"));
+    link_block.push(format!("  ln -s {target_ref} {path}"));
+    link_block.push("fi".to_owned());
+    commands.push(link_block.join("\n"));
     Ok(commands)
   }
 }

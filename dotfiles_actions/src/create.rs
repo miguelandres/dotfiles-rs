@@ -134,12 +134,27 @@ impl<F: FileSystem> CreateAction<F> {
 impl<F: FileSystem> Action for CreateAction<F> {
   /// Creates the [`directory`](CreateAction::directory).
   ///
+  /// If the directory already exists, this action succeeds without modifying it.
+  ///
   /// # Errors
   /// - The parent directory does not exist and
   ///   [`create_parent_dirs`](CreateAction::create_parent_dirs) is false.
-  /// - There is already a directory, file or symlink with the same name.
+  /// - There is already a non-directory file or broken symlink with the same name.
   /// - Permission denied.
   fn execute(&self) -> Result<(), DotfilesError> {
+    /// Creates `directory` on `fs`, expanding a leading `~` and resolving relative paths against
+    /// `current_dir`.
+    ///
+    /// When `create_parent_dirs` is `true`, missing parent directories are created as well.
+    ///
+    /// Returns `Ok(true)` if the directory was newly created, or `Ok(false)` if it already existed
+    /// (including if it was created concurrently between the existence check and creation).
+    ///
+    /// # Errors
+    /// - Relative path resolution fails.
+    /// - A parent directory does not exist and `create_parent_dirs` is `false`.
+    /// - A non-directory file or broken symlink already exists at the target path.
+    /// - Directory creation fails with an I/O error (for example, permission denied).
     fn create_dir<F: FileSystem>(
       fs: &'_ F,
       directory: &str,
@@ -149,14 +164,19 @@ impl<F: FileSystem> Action for CreateAction<F> {
       let path = PathBuf::from(directory.to_owned());
       let path = process_home_dir_in_path(&path);
       let path = convert_path_to_absolute(&path, Some(current_dir))?;
+      if fs.is_dir(&path) {
+        return Ok(false);
+      }
       let result = if create_parent_dirs {
-        fs.create_dir_all(path)
+        fs.create_dir_all(&path)
       } else {
-        fs.create_dir(path)
+        fs.create_dir(&path)
       };
       match result {
         Ok(()) => Ok(true),
-        Err(io_error) if io_error.kind() == ErrorKind::AlreadyExists => Ok(false),
+        Err(io_error) if io_error.kind() == ErrorKind::AlreadyExists && fs.is_dir(&path) => {
+          Ok(false)
+        }
         Err(io_error) => Err(DotfilesError::from_io_error(io_error)),
       }
     }
@@ -180,10 +200,15 @@ impl<F: FileSystem> Action for CreateAction<F> {
 
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
     let path = shell_escape_relative_path(&self.directory);
-    if self.create_parent_dirs {
-      Ok(vec![format!("mkdir -p {path}")])
+    let dash_sep = if self.directory.starts_with('-') {
+      "-- "
     } else {
-      Ok(vec![format!("[ -d {path} ] || mkdir {path}")])
+      ""
+    };
+    if self.create_parent_dirs {
+      Ok(vec![format!("mkdir -p {dash_sep}{path}")])
+    } else {
+      Ok(vec![format!("[ -d {path} ] || mkdir {dash_sep}{path}")])
     }
   }
 }

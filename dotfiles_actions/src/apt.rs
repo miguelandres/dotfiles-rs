@@ -25,12 +25,57 @@
 #![cfg(unix)]
 use crate::install_command::InstallCommand;
 use dotfiles_core::error::{DotfilesError, ErrorType};
+use dotfiles_core::shell::shell_escape;
 use dotfiles_core::yaml_util;
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::Getters;
 use log::{debug, trace};
+use std::collections::HashSet;
 use std::path::Path;
+use std::process::Command;
 use strict_yaml_rust::StrictYaml;
+
+fn installed_apt_packages(packages: &[String]) -> HashSet<String> {
+  let Ok(output) = Command::new("dpkg-query")
+    .args(["-W", "-f=${Package}\t${Status}\n"])
+    .args(packages)
+    .output()
+  else {
+    return HashSet::new();
+  };
+  String::from_utf8_lossy(&output.stdout)
+    .lines()
+    .filter_map(|line| {
+      let (pkg, status) = line.split_once('\t')?;
+      (status == "install ok installed").then(|| pkg.to_owned())
+    })
+    .collect()
+}
+
+fn apt_install_script(items: &[String]) -> String {
+  if items.len() == 1 {
+    let pkg = shell_escape(&items[0]);
+    return format!(
+      "[ \"$(dpkg-query -W -f='${{Status}}' {pkg} 2>/dev/null || true)\" = 'install ok installed' ] || {}",
+      apt_install_command(items).to_shell_command()
+    );
+  }
+  let escaped_items: Vec<String> = items.iter().map(|it| shell_escape(it)).collect();
+  let items_list = escaped_items.join(" ");
+  [
+    format!(
+      "_installed_packages=\"$(dpkg-query -W -f='${{Package}}\\t${{Status}}\\n' {items_list} 2>/dev/null | awk -F '\\t' '$2 == \"install ok installed\" {{print $1}}' || true)\""
+    ),
+    "_missing_packages=()".to_owned(),
+    format!("for _pkg in {items_list}; do"),
+    "  printf '%s\\n' \"$_installed_packages\" | grep -qxF -- \"$_pkg\" || _missing_packages+=(\"$_pkg\")".to_owned(),
+    "done".to_owned(),
+    "if [ \"${#_missing_packages[@]}\" -gt 0 ]; then".to_owned(),
+    "  sudo apt install -y \"${_missing_packages[@]}\"".to_owned(),
+    "fi".to_owned(),
+  ]
+  .join("\n")
+}
 
 fn apt_install_command(items: &[String]) -> InstallCommand {
   let mut args = vec!["apt".into(), "install".into(), "-y".into()];
@@ -97,7 +142,18 @@ impl Action for AptAction {
     if self.packages.is_empty() {
       debug!("No apt packages specified, skipping");
     } else {
-      apt_install_command(&self.packages).execute()?;
+      let installed = installed_apt_packages(&self.packages);
+      let missing_packages: Vec<String> = self
+        .packages
+        .iter()
+        .filter(|pkg| !installed.contains(pkg.as_str()))
+        .cloned()
+        .collect();
+      if missing_packages.is_empty() {
+        debug!("All apt packages are already installed, skipping");
+      } else {
+        apt_install_command(&missing_packages).execute()?;
+      }
     }
     Ok(())
   }
@@ -108,7 +164,7 @@ impl Action for AptAction {
 
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
     if !self.packages.is_empty() {
-      Ok(vec![apt_install_command(&self.packages).to_shell_command()])
+      Ok(vec![apt_install_script(&self.packages)])
     } else {
       Ok(vec![])
     }

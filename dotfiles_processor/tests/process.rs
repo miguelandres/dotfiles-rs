@@ -279,3 +279,138 @@ steps:
   fs::remove_dir_all(&tmp).unwrap();
   Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn apply_config_and_generated_script_are_idempotent_across_repeated_runs()
+-> Result<(), DotfilesError> {
+  let tmp = unique_temp_dir("dotfiles_idem_e2e");
+  let sub_dir = tmp.join("sub");
+  fs::create_dir_all(&sub_dir).unwrap();
+
+  fs::write(tmp.join("target_file.txt"), "hello").unwrap();
+  fs::create_dir_all(tmp.join("target_dir")).unwrap();
+  std::os::unix::fs::symlink("target_file.txt", tmp.join("sym_to_file")).unwrap();
+  fs::write(sub_dir.join("sub_target.txt"), "sub").unwrap();
+
+  let sub_yaml = sub_dir.join("sub.yaml");
+  fs::write(
+    &sub_yaml,
+    "\
+steps:
+  - create:
+      - sub_created
+  - link:
+      - sub_plain_link: sub_target.txt
+",
+  )
+  .unwrap();
+
+  let main_yaml = tmp.join("main.yaml");
+  fs::write(
+    &main_yaml,
+    "\
+steps:
+  - create:
+      - plain_dir
+      - dir: nested/a/b
+        create_parent_dirs: true
+  - link:
+      - plain_link: target_file.txt
+      - path: dir_link
+        target: target_dir
+        force: true
+      - path: nested/a/b/relink_link
+        target: target_file.txt
+        relink: true
+      - path: resolved_link
+        target: sym_to_file
+        resolve_symlink_target: true
+      - path: dangling_link
+        target: missing_target
+        ignore_missing_target: true
+  - subconfig:
+      - sub/sub.yaml
+",
+  )
+  .unwrap();
+
+  // 1. Run Rust implementation twice in a row on the same directory
+  let mut ctx = Context::try_from(main_yaml.as_path())?;
+  ctx.parse_file()?;
+  ctx.run()?;
+  ctx.run()?;
+
+  assert!(tmp.join("plain_dir").is_dir());
+  assert!(tmp.join("nested/a/b").is_dir());
+  assert!(tmp.join("sub/sub_created").is_dir());
+  assert!(tmp.join("plain_link").is_file());
+  assert!(tmp.join("dir_link").is_dir());
+  assert!(tmp.join("nested/a/b/relink_link").is_file());
+  assert!(tmp.join("resolved_link").is_file());
+  assert!(fs::read_link(tmp.join("dangling_link")).is_ok());
+  assert!(tmp.join("sub/sub_plain_link").is_file());
+
+  // 2. Generate script and run it on the ALREADY applied directory (cross-idempotency)
+  let script_path = tmp.join("setup.sh");
+  let flag_data = FlagData {
+    command: Command::GenerateScript {
+      file: main_yaml.to_str().unwrap().to_owned(),
+      output: Some(script_path.to_str().unwrap().to_owned()),
+    },
+    log_level_filter: None,
+    verbose: 0,
+    quiet: false,
+  };
+  process(&flag_data)?;
+
+  for run in 1..=2 {
+    let out = StdCommand::new("zsh")
+      .arg(&script_path)
+      .current_dir(std::env::temp_dir())
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "generated script failed on run {run} against already-applied dir: {}",
+      String::from_utf8_lossy(&out.stderr)
+    );
+  }
+
+  // 3. Fresh directory: run generated script twice from scratch
+  let fresh = unique_temp_dir("dotfiles_idem_fresh");
+  let fresh_sub = fresh.join("sub");
+  fs::create_dir_all(&fresh_sub).unwrap();
+  fs::write(fresh.join("target_file.txt"), "hello").unwrap();
+  fs::create_dir_all(fresh.join("target_dir")).unwrap();
+  std::os::unix::fs::symlink("target_file.txt", fresh.join("sym_to_file")).unwrap();
+  fs::write(fresh_sub.join("sub_target.txt"), "sub").unwrap();
+  fs::copy(&script_path, fresh.join("setup.sh")).unwrap();
+
+  for run in 1..=2 {
+    let out = StdCommand::new("zsh")
+      .arg(fresh.join("setup.sh"))
+      .current_dir(std::env::temp_dir())
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "generated script failed on fresh run {run}: {}",
+      String::from_utf8_lossy(&out.stderr)
+    );
+  }
+
+  assert!(fresh.join("plain_dir").is_dir());
+  assert!(fresh.join("nested/a/b").is_dir());
+  assert!(fresh.join("sub/sub_created").is_dir());
+  assert!(fresh.join("plain_link").is_file());
+  assert!(fresh.join("dir_link").is_dir());
+  assert!(fresh.join("nested/a/b/relink_link").is_file());
+  assert!(fresh.join("resolved_link").is_file());
+  assert!(fs::read_link(fresh.join("dangling_link")).is_ok());
+  assert!(fresh.join("sub/sub_plain_link").is_file());
+
+  fs::remove_dir_all(&tmp).unwrap();
+  fs::remove_dir_all(&fresh).unwrap();
+  Ok(())
+}

@@ -22,6 +22,8 @@
 #![cfg(test)]
 use std::path::PathBuf;
 
+#[cfg(unix)]
+use crate::utils::FakeBrewEnv;
 use crate::utils::read_test_yaml;
 
 use dotfiles_actions::brew::BrewDefaults;
@@ -198,8 +200,18 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
       "brew tap miguelandres/homebrew-tap",
       "brew trust spotify/public",
       "brew tap spotify/public",
-      "brew install fzf zsh",
-      "brew install --cask firefox",
+      &[
+        "_installed_formulae=\"$(brew list --formula -1 2>/dev/null || true)\"",
+        "_missing_formulae=()",
+        "for _formula in fzf zsh; do",
+        "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || brew list --formula \"$_formula\" >/dev/null 2>&1 || _missing_formulae+=(\"$_formula\")",
+        "done",
+        "if [ \"${#_missing_formulae[@]}\" -gt 0 ]; then",
+        "  brew install \"${_missing_formulae[@]}\"",
+        "fi",
+      ]
+      .join("\n"),
+      "brew list --cask -1 2>/dev/null | grep -qxF -- firefox || brew list --cask firefox >/dev/null 2>&1 || brew install --cask firefox",
     ]
   );
   Ok(())
@@ -226,11 +238,176 @@ fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), Dotfile
       "brew tap homebrew/cask-fonts",
       "brew tap miguelandres/homebrew-tap",
       "brew tap spotify/public",
-      "brew install fzf zsh",
-      "brew install --cask --force firefox",
+      &[
+        "_installed_formulae=\"$(brew list --formula -1 2>/dev/null || true)\"",
+        "_missing_formulae=()",
+        "for _formula in fzf zsh; do",
+        "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || brew list --formula \"$_formula\" >/dev/null 2>&1 || _missing_formulae+=(\"$_formula\")",
+        "done",
+        "if [ \"${#_missing_formulae[@]}\" -gt 0 ]; then",
+        "  brew install \"${_missing_formulae[@]}\"",
+        "fi",
+      ]
+      .join("\n"),
+      "brew list --cask -1 2>/dev/null | grep -qxF -- firefox || brew list --cask firefox >/dev/null 2>&1 || brew install --cask --force firefox",
       "# Mac App Store: Excel (123), Microsoft Word (155)",
-      "mas install 123 155",
+      &[
+        "_installed_mas=\"$(mas list 2>/dev/null | awk '{print $1}' || true)\"",
+        "_missing_mas=()",
+        "for _app in 123 155; do",
+        "  printf '%s\\n' \"$_installed_mas\" | grep -qxF -- \"$_app\" || _missing_mas+=(\"$_app\")",
+        "done",
+        "if [ \"${#_missing_mas[@]}\" -gt 0 ]; then",
+        "  mas install \"${_missing_mas[@]}\"",
+        "fi",
+      ]
+      .join("\n"),
     ]
   );
+  Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
+  use dotfiles_actions::brew::BrewAction;
+  use std::fs;
+  use std::process::Command;
+
+  let env = FakeBrewEnv::new("dotfiles_brew_idem");
+  let action = BrewAction::new(
+    false,
+    true,
+    false,
+    false,
+    vec!["user/tap".into()],
+    vec!["fzf".into(), "zsh".into()],
+    vec!["firefox".into(), "slack".into()],
+    #[cfg(target_os = "macos")]
+    vec![
+      MacAppStoreItem::from((123, "Excel".to_owned())),
+      MacAppStoreItem::from((155, "Word".to_owned())),
+    ],
+  );
+
+  let mut lines = vec!["#!/bin/zsh".to_owned(), "set -eu".to_owned()];
+  lines.extend(action.generate_script()?);
+  let script = lines.join("\n");
+  let path_env = env.path_env();
+
+  // Run 1: installs everything
+  let run1 = Command::new("zsh")
+    .arg("-c")
+    .arg(&script)
+    .env("PATH", &path_env)
+    .output()
+    .unwrap();
+  assert!(
+    run1.status.success(),
+    "brew script failed on run 1: {}",
+    String::from_utf8_lossy(&run1.stderr)
+  );
+  let brew_log_after_run1 = fs::read_to_string(env.state_dir.join("brew.log")).unwrap();
+  assert!(brew_log_after_run1.contains("install --formula fzf"));
+  assert!(brew_log_after_run1.contains("install --formula zsh"));
+  assert!(brew_log_after_run1.contains("install --cask firefox"));
+  assert!(brew_log_after_run1.contains("install --cask slack"));
+  let slow_lists_after_run1 = brew_log_after_run1
+    .lines()
+    .filter(|l| l.starts_with("slow_list "))
+    .count();
+
+  // Run 2: must NOT invoke install or slow per-package list on any already-installed item
+  let run2 = Command::new("zsh")
+    .arg("-c")
+    .arg(&script)
+    .env("PATH", &path_env)
+    .output()
+    .unwrap();
+  assert!(
+    run2.status.success(),
+    "brew script failed on run 2: {}",
+    String::from_utf8_lossy(&run2.stderr)
+  );
+  let brew_log_after_run2 = fs::read_to_string(env.state_dir.join("brew.log")).unwrap();
+  assert_eq!(
+    brew_log_after_run2
+      .lines()
+      .filter(|l| l.starts_with("install "))
+      .count(),
+    4
+  );
+  assert_eq!(
+    brew_log_after_run2
+      .lines()
+      .filter(|l| l.starts_with("slow_list "))
+      .count(),
+    slow_lists_after_run1
+  );
+
+  #[cfg(target_os = "macos")]
+  {
+    let mas_log = fs::read_to_string(env.state_dir.join("mas.log")).unwrap();
+    assert_eq!(mas_log.lines().count(), 2);
+  }
+
+  Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> {
+  use dotfiles_actions::brew::BrewAction;
+  use std::fs;
+
+  let env = FakeBrewEnv::new("dotfiles_brew_exec_idem");
+  let _path_guard = crate::utils::prepend_to_path(&env.bin_dir);
+
+  let action = BrewAction::new(
+    false,
+    true,
+    false,
+    false,
+    vec!["user/tap".into()],
+    vec!["fzf".into(), "zsh".into()],
+    vec!["firefox".into(), "slack".into()],
+    #[cfg(target_os = "macos")]
+    vec![
+      MacAppStoreItem::from((123, "Excel".to_owned())),
+      MacAppStoreItem::from((155, "Word".to_owned())),
+    ],
+  );
+
+  // Execute twice: first installs everything, second skips via fast -1 list (no slow_list/install)
+  action.execute()?;
+  let slow_lists_after_run1 = fs::read_to_string(env.state_dir.join("brew.log"))
+    .unwrap()
+    .lines()
+    .filter(|l| l.starts_with("slow_list "))
+    .count();
+  action.execute()?;
+
+  let brew_log = fs::read_to_string(env.state_dir.join("brew.log")).unwrap();
+  assert_eq!(
+    brew_log
+      .lines()
+      .filter(|l| l.starts_with("install "))
+      .count(),
+    4
+  );
+  assert_eq!(
+    brew_log
+      .lines()
+      .filter(|l| l.starts_with("slow_list "))
+      .count(),
+    slow_lists_after_run1
+  );
+
+  #[cfg(target_os = "macos")]
+  {
+    let mas_log = fs::read_to_string(env.state_dir.join("mas.log")).unwrap();
+    assert_eq!(mas_log.lines().count(), 2);
+  }
+
   Ok(())
 }

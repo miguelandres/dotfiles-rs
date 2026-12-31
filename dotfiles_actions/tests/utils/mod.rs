@@ -25,10 +25,61 @@ use dotfiles_core::error::DotfilesError;
 use dotfiles_core::yaml_util::read_yaml_file;
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
+use std::env;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::sync::{Mutex, MutexGuard};
 use strict_yaml_rust::StrictYaml;
+
+#[cfg(target_os = "linux")]
+pub mod fake_apt;
+#[cfg(unix)]
+pub mod fake_brew;
+
+#[cfg(target_os = "linux")]
+pub use fake_apt::FakeAptEnv;
+#[cfg(unix)]
+pub use fake_brew::FakeBrewEnv;
+
+/// Synchronizes tests that temporarily modify `PATH`.
+pub static PATH_LOCK: Mutex<()> = Mutex::new(());
+
+/// RAII guard that holds [`PATH_LOCK`] and restores `PATH` when dropped.
+#[cfg(unix)]
+pub struct PathGuard {
+  prev_path: Option<String>,
+  _lock: MutexGuard<'static, ()>,
+}
+
+#[cfg(unix)]
+impl Drop for PathGuard {
+  fn drop(&mut self) {
+    // SAFETY: Protected by `_lock` (`PATH_LOCK`), which is dropped after this method returns.
+    unsafe {
+      match &self.prev_path {
+        Some(p) => env::set_var("PATH", p),
+        None => env::remove_var("PATH"),
+      }
+    }
+  }
+}
+
+/// Prepends `dir` to `PATH` while holding [`PATH_LOCK`], restoring it when the returned guard drops.
+#[cfg(unix)]
+pub fn prepend_to_path(dir: &Path) -> PathGuard {
+  let lock = PATH_LOCK.lock().unwrap();
+  let prev_path = env::var("PATH").ok();
+  let new_path = format!("{}:{}", dir.display(), prev_path.as_deref().unwrap_or(""));
+  // SAFETY: Synchronized by `PATH_LOCK`.
+  unsafe {
+    env::set_var("PATH", &new_path);
+  }
+  PathGuard {
+    prev_path,
+    _lock: lock,
+  }
+}
 
 pub fn check_action_fail<A: Action>(action: &A, error_message: String) {
   assert!(action.execute().is_err(), "{error_message}");

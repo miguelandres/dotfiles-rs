@@ -25,6 +25,7 @@
 #![cfg(unix)]
 use crate::install_command::InstallCommand;
 use dotfiles_core::error::{DotfilesError, ErrorType};
+use dotfiles_core::shell::shell_escape;
 #[cfg(target_os = "macos")]
 use dotfiles_core::yaml_util::{fold_hash_until_first_err, process_value_from_yaml_hash};
 use dotfiles_core::yaml_util::{
@@ -33,10 +34,12 @@ use dotfiles_core::yaml_util::{
 };
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::{CopyGetters, Getters};
-use log::trace;
+use log::{debug, trace};
+use std::collections::HashSet;
 #[cfg(target_os = "macos")]
 use std::fmt::Display;
 use std::path::Path;
+use std::process::{Command, Stdio};
 use strict_yaml_rust::StrictYaml;
 #[cfg(target_os = "macos")]
 #[derive(Getters, CopyGetters, Eq, PartialEq, Debug, Clone)]
@@ -242,6 +245,143 @@ impl BrewAction {
   }
 }
 
+fn installed_brew_items(kind_flag: &str) -> HashSet<String> {
+  let Ok(output) = Command::new("brew")
+    .args(["list", kind_flag, "-1"])
+    .output()
+  else {
+    return HashSet::new();
+  };
+  if !output.status.success() {
+    return HashSet::new();
+  }
+  String::from_utf8_lossy(&output.stdout)
+    .lines()
+    .map(str::trim)
+    .filter(|line| !line.is_empty())
+    .map(ToOwned::to_owned)
+    .collect()
+}
+
+fn is_brew_formula_installed(formula: &str, installed: &HashSet<String>) -> bool {
+  let short_name = formula.rsplit('/').next().unwrap_or(formula);
+  if installed.contains(short_name) {
+    return true;
+  }
+  Command::new("brew")
+    .args(["list", "--formula", formula])
+    .stdout(Stdio::null())
+    .stderr(Stdio::null())
+    .status()
+    .is_ok_and(|s| s.success())
+}
+
+fn is_brew_cask_installed(cask: &str, installed: &HashSet<String>) -> bool {
+  let short_name = cask.rsplit('/').next().unwrap_or(cask);
+  if installed.contains(short_name) {
+    return true;
+  }
+  Command::new("brew")
+    .args(["list", "--cask", cask])
+    .stdout(Stdio::null())
+    .stderr(Stdio::null())
+    .status()
+    .is_ok_and(|s| s.success())
+}
+
+#[cfg(target_os = "macos")]
+fn installed_mas_app_ids() -> Option<HashSet<i64>> {
+  let output = Command::new("mas").arg("list").output().ok()?;
+  if !output.status.success() {
+    return None;
+  }
+  let stdout = String::from_utf8_lossy(&output.stdout);
+  let ids = stdout
+    .lines()
+    .filter_map(|line| line.split_whitespace().next()?.parse::<i64>().ok())
+    .collect();
+  Some(ids)
+}
+
+fn brew_install_formulae_script(items: &[String]) -> String {
+  if items.len() == 1 {
+    let formula = shell_escape(&items[0]);
+    let short_name = shell_escape(items[0].rsplit('/').next().unwrap_or(&items[0]));
+    return format!(
+      "brew list --formula -1 2>/dev/null | grep -qxF -- {short_name} || brew list --formula {formula} >/dev/null 2>&1 || {}",
+      brew_install_formulae_command(items).to_shell_command()
+    );
+  }
+  let escaped_items: Vec<String> = items.iter().map(|it| shell_escape(it)).collect();
+  [
+    "_installed_formulae=\"$(brew list --formula -1 2>/dev/null || true)\"".to_owned(),
+    "_missing_formulae=()".to_owned(),
+    format!("for _formula in {}; do", escaped_items.join(" ")),
+    "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || brew list --formula \"$_formula\" >/dev/null 2>&1 || _missing_formulae+=(\"$_formula\")"
+      .to_owned(),
+    "done".to_owned(),
+    "if [ \"${#_missing_formulae[@]}\" -gt 0 ]; then".to_owned(),
+    "  brew install \"${_missing_formulae[@]}\"".to_owned(),
+    "fi".to_owned(),
+  ]
+  .join("\n")
+}
+
+fn brew_install_casks_script(items: &[String], force: bool, adopt: bool) -> String {
+  if items.len() == 1 {
+    let cask = shell_escape(&items[0]);
+    let short_name = shell_escape(items[0].rsplit('/').next().unwrap_or(&items[0]));
+    return format!(
+      "brew list --cask -1 2>/dev/null | grep -qxF -- {short_name} || brew list --cask {cask} >/dev/null 2>&1 || {}",
+      brew_install_casks_command(items, force, adopt).to_shell_command()
+    );
+  }
+  let escaped_items: Vec<String> = items.iter().map(|it| shell_escape(it)).collect();
+  let mut install_cmd = String::from("brew install --cask");
+  if force {
+    install_cmd.push_str(" --force");
+  }
+  if adopt {
+    install_cmd.push_str(" --adopt");
+  }
+  install_cmd.push_str(" \"${_missing_casks[@]}\"");
+  [
+    "_installed_casks=\"$(brew list --cask -1 2>/dev/null || true)\"".to_owned(),
+    "_missing_casks=()".to_owned(),
+    format!("for _cask in {}; do", escaped_items.join(" ")),
+    "  printf '%s\\n' \"$_installed_casks\" | grep -qxF -- \"${_cask##*/}\" || brew list --cask \"$_cask\" >/dev/null 2>&1 || _missing_casks+=(\"$_cask\")"
+      .to_owned(),
+    "done".to_owned(),
+    "if [ \"${#_missing_casks[@]}\" -gt 0 ]; then".to_owned(),
+    format!("  {install_cmd}"),
+    "fi".to_owned(),
+  ]
+  .join("\n")
+}
+
+#[cfg(target_os = "macos")]
+fn mas_install_script(items: &[MacAppStoreItem]) -> String {
+  if items.len() == 1 {
+    let id = items[0].id();
+    return format!(
+      "mas list 2>/dev/null | awk '{{print $1}}' | grep -qxF -- {id} || mas install {id}"
+    );
+  }
+  let ids: Vec<String> = items.iter().map(|it| it.id().to_string()).collect();
+  [
+    "_installed_mas=\"$(mas list 2>/dev/null | awk '{print $1}' || true)\"".to_owned(),
+    "_missing_mas=()".to_owned(),
+    format!("for _app in {}; do", ids.join(" ")),
+    "  printf '%s\\n' \"$_installed_mas\" | grep -qxF -- \"$_app\" || _missing_mas+=(\"$_app\")"
+      .to_owned(),
+    "done".to_owned(),
+    "if [ \"${#_missing_mas[@]}\" -gt 0 ]; then".to_owned(),
+    "  mas install \"${_missing_mas[@]}\"".to_owned(),
+    "fi".to_owned(),
+  ]
+  .join("\n")
+}
+
 impl Action for BrewAction {
   fn execute(&self) -> Result<(), DotfilesError> {
     for tap in &self.taps {
@@ -251,14 +391,50 @@ impl Action for BrewAction {
       brew_tap_command(tap).execute()?;
     }
     if !self.formulae.is_empty() {
-      brew_install_formulae_command(&self.formulae).execute()?;
+      let installed_formulae = installed_brew_items("--formula");
+      let missing_formulae: Vec<String> = self
+        .formulae
+        .iter()
+        .filter(|formula| !is_brew_formula_installed(formula, &installed_formulae))
+        .cloned()
+        .collect();
+      if missing_formulae.is_empty() {
+        debug!("All Homebrew formulae are already installed, skipping");
+      } else {
+        brew_install_formulae_command(&missing_formulae).execute()?;
+      }
     }
     if !self.casks.is_empty() {
-      brew_install_casks_command(&self.casks, self.force_casks(), self.adopt_casks()).execute()?;
+      let installed_casks = installed_brew_items("--cask");
+      let missing_casks: Vec<String> = self
+        .casks
+        .iter()
+        .filter(|cask| !is_brew_cask_installed(cask, &installed_casks))
+        .cloned()
+        .collect();
+      if missing_casks.is_empty() {
+        debug!("All Homebrew casks are already installed, skipping");
+      } else {
+        brew_install_casks_command(&missing_casks, self.force_casks(), self.adopt_casks())
+          .execute()?;
+      }
     }
     #[cfg(target_os = "macos")]
     if !self.mas_apps.is_empty() {
-      mas_install_command(&self.mas_apps).execute()?;
+      let missing_apps: Vec<MacAppStoreItem> = match installed_mas_app_ids() {
+        Some(installed) => self
+          .mas_apps
+          .iter()
+          .filter(|app| !installed.contains(&app.id()))
+          .cloned()
+          .collect(),
+        None => self.mas_apps.clone(),
+      };
+      if missing_apps.is_empty() {
+        debug!("All Mac App Store apps are already installed, skipping");
+      } else {
+        mas_install_command(&missing_apps).execute()?;
+      }
     }
     Ok(())
   }
@@ -276,13 +452,14 @@ impl Action for BrewAction {
       commands.push(brew_tap_command(tap).to_shell_command());
     }
     if !self.formulae.is_empty() {
-      commands.push(brew_install_formulae_command(&self.formulae).to_shell_command());
+      commands.push(brew_install_formulae_script(&self.formulae));
     }
     if !self.casks.is_empty() {
-      commands.push(
-        brew_install_casks_command(&self.casks, self.force_casks(), self.adopt_casks())
-          .to_shell_command(),
-      );
+      commands.push(brew_install_casks_script(
+        &self.casks,
+        self.force_casks(),
+        self.adopt_casks(),
+      ));
     }
     #[cfg(target_os = "macos")]
     if !self.mas_apps.is_empty() {
@@ -292,7 +469,7 @@ impl Action for BrewAction {
         .map(|item| format!("{} ({})", item.name(), item.id()))
         .collect();
       commands.push(format!("# Mac App Store: {}", app_names.join(", ")));
-      commands.push(mas_install_command(&self.mas_apps).to_shell_command());
+      commands.push(mas_install_script(&self.mas_apps));
     }
     Ok(commands)
   }
