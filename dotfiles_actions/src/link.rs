@@ -27,7 +27,6 @@ use dotfiles_core::error::DotfilesError;
 use dotfiles_core::error::ErrorType;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::path::normalize_path;
-use dotfiles_core::path::process_home_dir_in_path;
 use dotfiles_core::shell::{
   shell_escape_relative_parent_path, shell_escape_relative_path, shell_escape_runtime_absolute_path,
 };
@@ -305,12 +304,8 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
       fs.symlink(&target, &path)?;
       Ok(true)
     }
-    let path: PathBuf = PathBuf::from(self.path());
-    let mut path = process_home_dir_in_path(&path);
-    path = convert_path_to_absolute(&path, Some(&self.current_dir))?;
-    let target = PathBuf::from(self.target());
-    let mut target = process_home_dir_in_path(&target);
-    target = convert_path_to_absolute(&target, Some(&self.current_dir))?;
+    let path = convert_path_to_absolute(Path::new(self.path()), Some(&self.current_dir))?;
+    let target = convert_path_to_absolute(Path::new(self.target()), Some(&self.current_dir))?;
     match create_symlink(&self.fs, self, path, target) {
       Ok(true) => {
         info!("Created symlink {} -> {}", self.path, self.target);
