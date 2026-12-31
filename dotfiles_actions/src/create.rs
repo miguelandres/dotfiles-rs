@@ -25,7 +25,7 @@
 use derivative::Derivative;
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::path::convert_path_to_absolute;
-use dotfiles_core::shell::shell_escape_relative_path;
+use dotfiles_core::shell::{shell_escape, shell_escape_relative_path};
 use dotfiles_core::yaml_util;
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use filesystem::FakeFileSystem;
@@ -202,11 +202,21 @@ impl<F: FileSystem> Action for CreateAction<F> {
     } else {
       ""
     };
-    if self.create_parent_dirs {
-      Ok(vec![format!("mkdir -p {dash_sep}{path}")])
+    let mkdir_cmd = if self.create_parent_dirs {
+      format!("mkdir -p {dash_sep}{path}")
     } else {
-      Ok(vec![format!("[ -d {path} ] || mkdir {dash_sep}{path}")])
-    }
+      format!("mkdir {dash_sep}{path}")
+    };
+    let log_msg = shell_escape(&format!("Creating directory {}", self.directory));
+    Ok(vec![
+      [
+        format!("if [ ! -d {path} ]; then"),
+        format!("  printf '%s\\n' {log_msg}"),
+        format!("  {mkdir_cmd}"),
+        "fi".to_owned(),
+      ]
+      .join("\n"),
+    ])
   }
 }
 

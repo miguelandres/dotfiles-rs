@@ -224,7 +224,15 @@ fn create_action_generates_script() -> Result<(), DotfilesError> {
   );
   assert_eq!(
     action.generate_script()?,
-    vec!["[ -d sub/target ] || mkdir sub/target"]
+    vec![
+      [
+        "if [ ! -d sub/target ]; then",
+        "  printf '%s\\n' 'Creating directory sub/target'",
+        "  mkdir sub/target",
+        "fi",
+      ]
+      .join("\n")
+    ]
   );
 
   let parent_action = FakeCreateAction::new(
@@ -238,7 +246,10 @@ fn create_action_generates_script() -> Result<(), DotfilesError> {
     parent_action.generate_script_with_conditions()?,
     vec![
       "if ! is_running_in_ci; then",
-      "  mkdir -p \"$HOME\"/'my dir/target'",
+      "  if [ ! -d \"$HOME\"/'my dir/target' ]; then",
+      "    printf '%s\\n' 'Creating directory ~/my dir/target'",
+      "    mkdir -p \"$HOME\"/'my dir/target'",
+      "  fi",
       "fi"
     ]
   );
@@ -343,6 +354,16 @@ fn create_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
       "create script failed on run {run}: {}",
       String::from_utf8_lossy(&out.stderr)
     );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    if run == 1 {
+      assert!(stdout.contains("Creating directory plain_dir"));
+      assert!(stdout.contains("Creating directory nested/sub dir"));
+    } else {
+      assert!(
+        stdout.is_empty(),
+        "expected no output on run 2, got: {stdout}"
+      );
+    }
   }
   assert!(tmp.join("plain_dir").is_dir());
   assert!(tmp.join("nested/sub dir").is_dir());

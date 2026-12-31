@@ -474,6 +474,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
       &[
         "if [ ! -L \"$HOME\"/a_link ] || [ \"$(readlink \"$HOME\"/a_link)\" != \"$PWD\"/the_file ]; then",
         "  if [ -e \"$HOME\"/a_link ] || [ -L \"$HOME\"/a_link ]; then printf '%s already exists\\n' \"$HOME\"/a_link >&2; exit 1; fi",
+        "  printf '%s\\n' 'Creating symlink ~/a_link -> the_file'",
         "  ln -s \"$PWD\"/the_file \"$HOME\"/a_link",
         "fi",
       ]
@@ -504,6 +505,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
         "if [ ! -L \"$HOME\"/sub/a_link ] || [ \"$(readlink \"$HOME\"/sub/a_link)\" != \"$_target\" ]; then",
         "  mkdir -p \"$HOME\"/sub",
         "  rm -rf \"$HOME\"/sub/a_link",
+        "  printf '%s\\n' 'Creating symlink ~/sub/a_link -> /tmp/sym'",
         "  ln -s \"$_target\" \"$HOME\"/sub/a_link",
         "fi",
       ]
@@ -530,6 +532,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
       [
         "if [ ! -L /tmp/link ] || [ \"$(readlink /tmp/link)\" != /tmp/target ]; then",
         "  if [ -L /tmp/link ]; then rm -f /tmp/link; elif [ -e /tmp/link ]; then printf '%s already exists\\n' /tmp/link >&2; exit 1; fi",
+        "  printf '%s\\n' 'Creating symlink /tmp/link -> /tmp/target'",
         "  ln -s /tmp/target /tmp/link",
         "fi",
       ]
@@ -825,6 +828,17 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
       "link script failed on run {run}: {}",
       String::from_utf8_lossy(&out.stderr)
     );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    if run == 1 {
+      assert!(stdout.contains("Creating symlink plain_link -> dir with spaces/it's target.txt"));
+      assert!(stdout.contains("Creating symlink dir_link -> target_dir"));
+      assert!(stdout.contains("Creating symlink resolved_link -> mid_sym"));
+    } else {
+      assert!(
+        stdout.is_empty(),
+        "expected no output on run 2, got: {stdout}"
+      );
+    }
   }
 
   let canonical_tmp = std_fs::canonicalize(tmp).unwrap();

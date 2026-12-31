@@ -52,7 +52,13 @@ fn apt_action_generates_script() -> Result<(), DotfilesError> {
   assert_eq!(
     single.generate_script()?,
     vec![
-      "[ \"$(dpkg-query -W -f='${Status}' fzf 2>/dev/null || true)\" = 'install ok installed' ] || sudo apt install -y fzf"
+      [
+        "if [ \"$(dpkg-query -W -f='${Status}' fzf 2>/dev/null || true)\" != 'install ok installed' ]; then",
+        "  printf '%s\\n' 'Installing apt package: fzf'",
+        "  sudo apt install -y fzf",
+        "fi",
+      ]
+      .join("\n")
     ]
   );
 
@@ -67,6 +73,7 @@ fn apt_action_generates_script() -> Result<(), DotfilesError> {
         "  printf '%s\\n' \"$_installed_packages\" | grep -qxF -- \"$_pkg\" || _missing_packages+=(\"$_pkg\")",
         "done",
         "if [ \"${#_missing_packages[@]}\" -gt 0 ]; then",
+        "  printf 'Installing apt packages: %s\\n' \"${_missing_packages[*]}\"",
         "  sudo apt install -y \"${_missing_packages[@]}\"",
         "fi",
       ]
@@ -104,6 +111,12 @@ fn apt_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
       "apt script failed on run {run}: {}",
       String::from_utf8_lossy(&out.stderr)
     );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    if run == 1 {
+      assert!(stdout.contains("Installing apt packages: fzf zsh"));
+    } else {
+      assert!(!stdout.contains("Installing apt packages:"));
+    }
   }
 
   let log = fs::read_to_string(env.state_dir.join("apt.log")).unwrap();
