@@ -21,10 +21,119 @@
 
 //! Helper functions to process YAML configuration sources.
 
-use std::{path::Path, str::FromStr};
+use std::{collections::HashSet, path::Path, str::FromStr};
 
 use crate::error::{DotfilesError, ErrorType, fold_until_first_err};
-use strict_yaml_rust::{StrictYaml, StrictYamlLoader};
+use strict_yaml_rust::{StrictYaml, StrictYamlLoader, strict_yaml::Hash};
+
+/// Strict reader for a string-keyed YAML hash that tracks consumed keys and rejects unknown keys
+/// when [`finish`](Self::finish) is called.
+pub struct YamlHashReader<'a> {
+  hash: &'a Hash,
+  seen: HashSet<String>,
+}
+
+impl<'a> YamlHashReader<'a> {
+  /// Wraps a `StrictYaml::Hash` for strict key-tracked reading.
+  ///
+  /// # Errors
+  /// * [`ErrorType::UnexpectedYamlTypeError`] if `yaml` is not a hash.
+  pub fn new(yaml: &'a StrictYaml) -> Result<Self, DotfilesError> {
+    if let StrictYaml::Hash(hash) = yaml {
+      Ok(Self {
+        hash,
+        seen: HashSet::new(),
+      })
+    } else {
+      Err(DotfilesError::from_wrong_yaml(
+        "Expected a yaml hash, got something else".to_owned(),
+        yaml.to_owned(),
+        StrictYaml::Hash(Default::default()),
+      ))
+    }
+  }
+
+  fn get(&mut self, key: &str) -> Option<&'a StrictYaml> {
+    let value = self.hash.get(&StrictYaml::String(key.into()))?;
+    self.seen.insert(key.to_owned());
+    Some(value)
+  }
+
+  /// Reads a required entry and parses it with `parse`.
+  ///
+  /// # Errors
+  /// * [`ErrorType::IncompleteConfigurationError`] if `key` is missing.
+  /// * Any error returned by `parse`.
+  pub fn required_value<T, F>(&mut self, key: &str, parse: F) -> Result<T, DotfilesError>
+  where
+    F: FnOnce(&StrictYaml) -> Result<T, DotfilesError>,
+  {
+    match self.get(key) {
+      Some(value) => parse(value),
+      None => Err(DotfilesError::from(
+        format!("Hash does not contain key {key}"),
+        ErrorType::IncompleteConfigurationError {
+          missing_field: key.into(),
+        },
+      )),
+    }
+  }
+
+  /// Reads an optional entry and parses it with `parse` when present.
+  pub fn optional_value<T, F>(&mut self, key: &str, parse: F) -> Result<Option<T>, DotfilesError>
+  where
+    F: FnOnce(&StrictYaml) -> Result<T, DotfilesError>,
+  {
+    self.get(key).map(parse).transpose()
+  }
+
+  /// Reads a required string entry.
+  pub fn required_string(&mut self, key: &str) -> Result<String, DotfilesError> {
+    self.required_value(key, parse_as_string)
+  }
+
+  /// Reads an optional string entry.
+  pub fn optional_string(&mut self, key: &str) -> Result<Option<String>, DotfilesError> {
+    self.optional_value(key, parse_as_string)
+  }
+
+  /// Reads an optional boolean entry.
+  pub fn optional_bool(&mut self, key: &str) -> Result<Option<bool>, DotfilesError> {
+    self.optional_value(key, parse_as_boolean)
+  }
+
+  /// Reads an optional boolean entry, falling back to `default` when absent.
+  pub fn bool_or(&mut self, key: &str, default: bool) -> Result<bool, DotfilesError> {
+    Ok(self.optional_bool(key)?.unwrap_or(default))
+  }
+
+  /// Reads an optional string array entry, returning an empty `Vec` when absent.
+  pub fn optional_string_array(&mut self, key: &str) -> Result<Vec<String>, DotfilesError> {
+    Ok(
+      self
+        .optional_value(key, parse_as_string_array)?
+        .unwrap_or_default(),
+    )
+  }
+
+  /// Verifies that every key in the underlying YAML hash was consumed.
+  ///
+  /// # Errors
+  /// * [`ErrorType::UnexpectedYamlTypeError`] if the hash contains non-string keys.
+  /// * [`ErrorType::InconsistentConfigurationError`] if any key was not read.
+  pub fn finish(self, action_type: &str) -> Result<(), DotfilesError> {
+    for key in self.hash.keys() {
+      let key = parse_as_string(key)?;
+      if !self.seen.contains(&key) {
+        return Err(DotfilesError::from(
+          format!("Action type `{action_type}` could not parse settings, unknown setting: {key}"),
+          ErrorType::InconsistentConfigurationError,
+        ));
+      }
+    }
+    Ok(())
+  }
+}
 
 /// Executes `process_function` on each entry in a string-keyed YAML hash, stopping at the first
 /// error.
@@ -231,29 +340,6 @@ pub fn read_yaml_file(file: &Path) -> Result<Vec<StrictYaml>, DotfilesError> {
       format!("yaml syntax error in file `{:?}`", file.as_os_str()),
       ErrorType::YamlParseError { scan_error: err },
     )
-  })
-}
-
-/// Validates that every key in a YAML hash is present in `allowed_keys`.
-///
-/// # Errors
-///
-/// * [`ErrorType::UnexpectedYamlTypeError`] if `yaml` is not a hash or contains non-string keys.
-/// * [`ErrorType::InconsistentConfigurationError`] if any key is not listed in `allowed_keys`.
-pub fn validate_yaml_hash_keys(
-  action_type: &str,
-  yaml: &StrictYaml,
-  allowed_keys: &[&str],
-) -> Result<(), DotfilesError> {
-  process_yaml_hash_until_first_err(yaml, |key, _| {
-    if allowed_keys.contains(&key.as_str()) {
-      Ok(())
-    } else {
-      Err(DotfilesError::from(
-        format!("Action type `{action_type}` could not parse settings, unknown setting: {key}"),
-        ErrorType::InconsistentConfigurationError,
-      ))
-    }
   })
 }
 

@@ -23,9 +23,11 @@
 //! packages using apt on debian-based distros
 
 use crate::install_command::InstallCommand;
-use dotfiles_core::error::{DotfilesError, ErrorType};
+use dotfiles_core::error::DotfilesError;
+#[cfg(not(target_os = "linux"))]
+use dotfiles_core::error::ErrorType;
 use dotfiles_core::shell::shell_escape;
-use dotfiles_core::yaml_util;
+use dotfiles_core::yaml_util::YamlHashReader;
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::Getters;
 #[cfg(target_os = "linux")]
@@ -113,16 +115,9 @@ pub struct AptDefaults {
 impl AptDefaults {
   /// Applies default overrides from a YAML hash.
   pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
-    yaml_util::process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
-      SKIP_IN_CI_SETTING => {
-        self.skip_in_ci = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      _ => Err(DotfilesError::from(
-        format!("Action type `apt` could not parse settings, unknown setting: {key}"),
-        ErrorType::InconsistentConfigurationError,
-      )),
-    })
+    let mut reader = YamlHashReader::new(yaml)?;
+    self.skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, self.skip_in_ci)?;
+    reader.finish("apt")
   }
 }
 
@@ -197,9 +192,9 @@ pub fn parse_action_list(
   yaml: &StrictYaml,
   _current_dir: &Path,
 ) -> Result<Vec<AptAction>, DotfilesError> {
-  yaml_util::validate_yaml_hash_keys("apt", yaml, &[SKIP_IN_CI_SETTING, PACKAGE_SETTING])?;
-  let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
-    .unwrap_or(defaults.skip_in_ci);
-  let packages = yaml_util::get_optional_string_array_from_yaml_hash(PACKAGE_SETTING, yaml)?;
+  let mut reader = YamlHashReader::new(yaml)?;
+  let skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, defaults.skip_in_ci)?;
+  let packages = reader.optional_string_array(PACKAGE_SETTING)?;
+  reader.finish("apt")?;
   Ok(vec![AptAction::new(skip_in_ci, packages)])
 }

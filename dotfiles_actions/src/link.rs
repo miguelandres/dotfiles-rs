@@ -31,7 +31,7 @@ use dotfiles_core::shell::{
   MAX_SYMLINK_HOPS, shell_escape, shell_escape_relative_parent_path, shell_escape_relative_path,
   shell_escape_runtime_absolute_path,
 };
-use dotfiles_core::yaml_util;
+use dotfiles_core::yaml_util::YamlHashReader;
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
@@ -80,38 +80,24 @@ pub struct LinkDefaults {
 }
 
 impl LinkDefaults {
+  fn read_from(&mut self, reader: &mut YamlHashReader<'_>) -> Result<(), DotfilesError> {
+    self.force = reader.bool_or(FORCE_SETTING, self.force)?;
+    self.relink = reader.bool_or(RELINK_SETTING, self.relink)?;
+    self.create_parent_dirs =
+      reader.bool_or(CREATE_PARENT_DIRS_SETTING, self.create_parent_dirs)?;
+    self.ignore_missing_target =
+      reader.bool_or(IGNORE_MISSING_TARGET_SETTING, self.ignore_missing_target)?;
+    self.resolve_symlink_target =
+      reader.bool_or(RESOLVE_SYMLINK_TARGET_SETTING, self.resolve_symlink_target)?;
+    self.skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, self.skip_in_ci)?;
+    Ok(())
+  }
+
   /// Applies default overrides from a YAML hash.
   pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
-    yaml_util::process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
-      FORCE_SETTING => {
-        self.force = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      RELINK_SETTING => {
-        self.relink = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      CREATE_PARENT_DIRS_SETTING => {
-        self.create_parent_dirs = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      IGNORE_MISSING_TARGET_SETTING => {
-        self.ignore_missing_target = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      RESOLVE_SYMLINK_TARGET_SETTING => {
-        self.resolve_symlink_target = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      SKIP_IN_CI_SETTING => {
-        self.skip_in_ci = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      _ => Err(DotfilesError::from(
-        format!("Action type `link` could not parse settings, unknown setting: {key}"),
-        ErrorType::InconsistentConfigurationError,
-      )),
-    })
+    let mut reader = YamlHashReader::new(yaml)?;
+    self.read_from(&mut reader)?;
+    reader.finish("link")
   }
 }
 
@@ -425,45 +411,12 @@ fn parse_full_action<F: FileSystem + UnixFileSystem>(
   yaml: &StrictYaml,
   current_dir: &Path,
 ) -> Result<LinkAction<F>, DotfilesError> {
-  yaml_util::validate_yaml_hash_keys(
-    "link",
-    yaml,
-    &[
-      PATH_SETTING,
-      TARGET_SETTING,
-      FORCE_SETTING,
-      RELINK_SETTING,
-      CREATE_PARENT_DIRS_SETTING,
-      IGNORE_MISSING_TARGET_SETTING,
-      RESOLVE_SYMLINK_TARGET_SETTING,
-      SKIP_IN_CI_SETTING,
-    ],
-  )?;
-  let path = yaml_util::get_string_from_yaml_hash(PATH_SETTING, yaml)?;
-  let target = yaml_util::get_string_from_yaml_hash(TARGET_SETTING, yaml)?;
-  let options = LinkDefaults {
-    force: yaml_util::get_optional_boolean_from_yaml_hash(FORCE_SETTING, yaml)?
-      .unwrap_or(defaults.force),
-    relink: yaml_util::get_optional_boolean_from_yaml_hash(RELINK_SETTING, yaml)?
-      .unwrap_or(defaults.relink),
-    create_parent_dirs: yaml_util::get_optional_boolean_from_yaml_hash(
-      CREATE_PARENT_DIRS_SETTING,
-      yaml,
-    )?
-    .unwrap_or(defaults.create_parent_dirs),
-    ignore_missing_target: yaml_util::get_optional_boolean_from_yaml_hash(
-      IGNORE_MISSING_TARGET_SETTING,
-      yaml,
-    )?
-    .unwrap_or(defaults.ignore_missing_target),
-    resolve_symlink_target: yaml_util::get_optional_boolean_from_yaml_hash(
-      RESOLVE_SYMLINK_TARGET_SETTING,
-      yaml,
-    )?
-    .unwrap_or(defaults.resolve_symlink_target),
-    skip_in_ci: yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
-      .unwrap_or(defaults.skip_in_ci),
-  };
+  let mut reader = YamlHashReader::new(yaml)?;
+  let path = reader.required_string(PATH_SETTING)?;
+  let target = reader.required_string(TARGET_SETTING)?;
+  let mut options = *defaults;
+  options.read_from(&mut reader)?;
+  reader.finish("link")?;
 
   Ok(LinkAction::new(
     fs,

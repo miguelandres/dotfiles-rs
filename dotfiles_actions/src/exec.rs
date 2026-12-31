@@ -24,10 +24,11 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use dotfiles_core::Action;
 use dotfiles_core::action::SKIP_IN_CI_SETTING;
-use dotfiles_core::error::{DotfilesError, ErrorType, execution_error};
+use dotfiles_core::error::{DotfilesError, execution_error};
 use dotfiles_core::shell::shell_escape;
-use dotfiles_core::{Action, yaml_util};
+use dotfiles_core::yaml_util::YamlHashReader;
 use getset::{CopyGetters, Getters};
 use log::{debug, info, trace};
 use strict_yaml_rust::StrictYaml;
@@ -51,20 +52,10 @@ pub struct ExecDefaults {
 impl ExecDefaults {
   /// Applies default overrides from a YAML hash.
   pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
-    yaml_util::process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
-      ECHO_SETTING => {
-        self.echo = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      SKIP_IN_CI_SETTING => {
-        self.skip_in_ci = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      _ => Err(DotfilesError::from(
-        format!("Action type `exec` could not parse settings, unknown setting: {key}"),
-        ErrorType::InconsistentConfigurationError,
-      )),
-    })
+    let mut reader = YamlHashReader::new(yaml)?;
+    self.echo = reader.bool_or(ECHO_SETTING, self.echo)?;
+    self.skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, self.skip_in_ci)?;
+    reader.finish("exec")
   }
 }
 
@@ -190,22 +181,12 @@ pub fn parse_action(
       current_dir,
     ));
   }
-  yaml_util::validate_yaml_hash_keys(
-    "exec",
-    yaml,
-    &[
-      COMMAND_SETTING,
-      DESCRIPTION_SETTING,
-      ECHO_SETTING,
-      SKIP_IN_CI_SETTING,
-    ],
-  )?;
-  let cmd = yaml_util::get_string_from_yaml_hash(COMMAND_SETTING, yaml)?;
-  let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
-    .unwrap_or(defaults.skip_in_ci);
-  let description = yaml_util::get_optional_string_from_yaml_hash(DESCRIPTION_SETTING, yaml)?;
-  let echo =
-    yaml_util::get_optional_boolean_from_yaml_hash(ECHO_SETTING, yaml)?.unwrap_or(defaults.echo);
+  let mut reader = YamlHashReader::new(yaml)?;
+  let cmd = reader.required_string(COMMAND_SETTING)?;
+  let skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, defaults.skip_in_ci)?;
+  let description = reader.optional_string(DESCRIPTION_SETTING)?;
+  let echo = reader.bool_or(ECHO_SETTING, defaults.echo)?;
+  reader.finish("exec")?;
   Ok(ExecAction::new(
     skip_in_ci,
     cmd,

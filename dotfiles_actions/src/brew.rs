@@ -25,11 +25,7 @@
 use crate::install_command::InstallCommand;
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::shell::shell_escape;
-use dotfiles_core::yaml_util::{
-  fold_hash_until_first_err, get_optional_boolean_from_yaml_hash,
-  get_optional_string_array_from_yaml_hash, parse_as_boolean, process_value_from_yaml_hash,
-  process_yaml_hash_until_first_err, validate_yaml_hash_keys,
-};
+use dotfiles_core::yaml_util::{YamlHashReader, fold_hash_until_first_err};
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::{CopyGetters, Getters};
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -169,30 +165,19 @@ fn validate_cask_options(force_casks: bool, adopt_casks: bool) -> Result<(), Dot
 }
 
 impl BrewDefaults {
+  fn read_from(&mut self, reader: &mut YamlHashReader<'_>) -> Result<(), DotfilesError> {
+    self.force_casks = reader.bool_or(FORCE_CASKS_SETTING, self.force_casks)?;
+    self.adopt_casks = reader.bool_or(ADOPT_CASKS_SETTING, self.adopt_casks)?;
+    self.auto_trust_taps = reader.bool_or(AUTO_TRUST_TAPS_SETTING, self.auto_trust_taps)?;
+    self.skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, self.skip_in_ci)?;
+    Ok(())
+  }
+
   /// Applies default overrides from a YAML hash.
   pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
-    process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
-      FORCE_CASKS_SETTING => {
-        self.force_casks = parse_as_boolean(value)?;
-        Ok(())
-      }
-      ADOPT_CASKS_SETTING => {
-        self.adopt_casks = parse_as_boolean(value)?;
-        Ok(())
-      }
-      AUTO_TRUST_TAPS_SETTING => {
-        self.auto_trust_taps = parse_as_boolean(value)?;
-        Ok(())
-      }
-      SKIP_IN_CI_SETTING => {
-        self.skip_in_ci = parse_as_boolean(value)?;
-        Ok(())
-      }
-      _ => Err(DotfilesError::from(
-        format!("Action type `brew` could not parse settings, unknown setting: {key}"),
-        ErrorType::InconsistentConfigurationError,
-      )),
-    })?;
+    let mut reader = YamlHashReader::new(yaml)?;
+    self.read_from(&mut reader)?;
+    reader.finish("brew")?;
     validate_cask_options(self.force_casks, self.adopt_casks)
   }
 }
@@ -605,79 +590,53 @@ pub fn parse_action_list(
   yaml: &StrictYaml,
   _current_dir: &Path,
 ) -> Result<Vec<BrewAction>, DotfilesError> {
-  validate_yaml_hash_keys(
-    "brew",
-    yaml,
-    &[
-      FORCE_CASKS_SETTING,
-      ADOPT_CASKS_SETTING,
-      AUTO_TRUST_TAPS_SETTING,
-      SKIP_IN_CI_SETTING,
-      TAP_SETTING,
-      FORMULA_SETTING,
-      CASK_SETTING,
-      MAS_SETTING,
-    ],
-  )?;
-  let force_casks =
-    get_optional_boolean_from_yaml_hash(FORCE_CASKS_SETTING, yaml)?.unwrap_or(defaults.force_casks);
-  let adopt_casks =
-    get_optional_boolean_from_yaml_hash(ADOPT_CASKS_SETTING, yaml)?.unwrap_or(defaults.adopt_casks);
-  validate_cask_options(force_casks, adopt_casks)?;
-  let auto_trust_taps = get_optional_boolean_from_yaml_hash(AUTO_TRUST_TAPS_SETTING, yaml)?
-    .unwrap_or(defaults.auto_trust_taps);
-  let skip_in_ci =
-    get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?.unwrap_or(defaults.skip_in_ci);
-  let taps = get_optional_string_array_from_yaml_hash(TAP_SETTING, yaml)?;
-  let formulae = get_optional_string_array_from_yaml_hash(FORMULA_SETTING, yaml)?;
-  let casks = get_optional_string_array_from_yaml_hash(CASK_SETTING, yaml)?;
-  let mas_apps = process_value_from_yaml_hash(MAS_SETTING, yaml, |mas_yaml| {
-    fold_hash_until_first_err(
-      mas_yaml,
-      Ok(Vec::<MacAppStoreItem>::new()),
-      |key, val| {
-        Ok((
-          val
-            .to_owned()
-            .into_string()
-            .ok_or(DotfilesError::from_wrong_yaml(
-              "Mac App Store app ID is not a string as expected".into(),
-              val.to_owned(),
-              StrictYaml::String("".into()),
-            ))
-            .and_then(|id| {
-              id.parse::<i64>().map_err(|_| {
-                DotfilesError::from(
-                  format!("{id} is not a valid Mac App Store app id"),
-                  ErrorType::InconsistentConfigurationError,
-                )
-              })
-            })?,
-          key,
-        ))
-      },
-      |mut list, item| {
-        list.push(MacAppStoreItem::from(item));
-        Ok(list)
-      },
-    )
-  })
-  .map_or_else(
-    |err| {
-      if err.is_missing_config("mas") {
-        Ok(Vec::new())
-      } else {
-        Err(err)
-      }
-    },
-    Ok,
-  )?;
+  let mut reader = YamlHashReader::new(yaml)?;
+  let mut options = *defaults;
+  options.read_from(&mut reader)?;
+  let taps = reader.optional_string_array(TAP_SETTING)?;
+  let formulae = reader.optional_string_array(FORMULA_SETTING)?;
+  let casks = reader.optional_string_array(CASK_SETTING)?;
+  let mas_apps = reader
+    .optional_value(MAS_SETTING, |mas_yaml| {
+      fold_hash_until_first_err(
+        mas_yaml,
+        Ok(Vec::<MacAppStoreItem>::new()),
+        |key, val| {
+          Ok((
+            val
+              .to_owned()
+              .into_string()
+              .ok_or(DotfilesError::from_wrong_yaml(
+                "Mac App Store app ID is not a string as expected".into(),
+                val.to_owned(),
+                StrictYaml::String("".into()),
+              ))
+              .and_then(|id| {
+                id.parse::<i64>().map_err(|_| {
+                  DotfilesError::from(
+                    format!("{id} is not a valid Mac App Store app id"),
+                    ErrorType::InconsistentConfigurationError,
+                  )
+                })
+              })?,
+            key,
+          ))
+        },
+        |mut list, item| {
+          list.push(MacAppStoreItem::from(item));
+          Ok(list)
+        },
+      )
+    })?
+    .unwrap_or_default();
+  reader.finish("brew")?;
+  validate_cask_options(options.force_casks, options.adopt_casks)?;
 
   Ok(vec![BrewAction::new(
-    skip_in_ci,
-    force_casks,
-    adopt_casks,
-    auto_trust_taps,
+    options.skip_in_ci,
+    options.force_casks,
+    options.adopt_casks,
+    options.auto_trust_taps,
     taps,
     formulae,
     casks,

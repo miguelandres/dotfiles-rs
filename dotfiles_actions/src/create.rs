@@ -23,10 +23,10 @@
 //! when executed
 
 use derivative::Derivative;
-use dotfiles_core::error::{DotfilesError, ErrorType};
+use dotfiles_core::error::DotfilesError;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::shell::{shell_escape, shell_escape_relative_path};
-use dotfiles_core::yaml_util;
+use dotfiles_core::yaml_util::YamlHashReader;
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
@@ -59,20 +59,11 @@ pub struct CreateDefaults {
 impl CreateDefaults {
   /// Applies default overrides from a YAML hash.
   pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
-    yaml_util::process_yaml_hash_until_first_err(yaml, |key, value| match key.as_str() {
-      CREATE_PARENT_DIRS_SETTING => {
-        self.create_parent_dirs = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      SKIP_IN_CI_SETTING => {
-        self.skip_in_ci = yaml_util::parse_as_boolean(value)?;
-        Ok(())
-      }
-      _ => Err(DotfilesError::from(
-        format!("Action type `create` could not parse settings, unknown setting: {key}"),
-        ErrorType::InconsistentConfigurationError,
-      )),
-    })
+    let mut reader = YamlHashReader::new(yaml)?;
+    self.create_parent_dirs =
+      reader.bool_or(CREATE_PARENT_DIRS_SETTING, self.create_parent_dirs)?;
+    self.skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, self.skip_in_ci)?;
+    reader.finish("create")
   }
 }
 
@@ -236,17 +227,12 @@ pub fn parse_action<F: FileSystem>(
       current_dir.to_owned(),
     ));
   }
-  yaml_util::validate_yaml_hash_keys(
-    "create",
-    yaml,
-    &[DIR_SETTING, CREATE_PARENT_DIRS_SETTING, SKIP_IN_CI_SETTING],
-  )?;
-  let directory = yaml_util::get_string_from_yaml_hash(DIR_SETTING, yaml)?;
-  let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
-    .unwrap_or(defaults.skip_in_ci);
+  let mut reader = YamlHashReader::new(yaml)?;
+  let directory = reader.required_string(DIR_SETTING)?;
+  let skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, defaults.skip_in_ci)?;
   let create_parent_dirs =
-    yaml_util::get_optional_boolean_from_yaml_hash(CREATE_PARENT_DIRS_SETTING, yaml)?
-      .unwrap_or(defaults.create_parent_dirs);
+    reader.bool_or(CREATE_PARENT_DIRS_SETTING, defaults.create_parent_dirs)?;
+  reader.finish("create")?;
   Ok(CreateAction::new(
     fs,
     skip_in_ci,

@@ -119,17 +119,55 @@ not_scalar:
 }
 
 #[test]
-fn validate_yaml_hash_keys_accepts_known_and_rejects_unknown() -> Result<(), DotfilesError> {
-  let docs = StrictYamlLoader::load_from_str("a: 1\nb: 2\n").unwrap();
-  validate_yaml_hash_keys("demo", &docs[0], &["a", "b", "c"])?;
+fn yaml_hash_reader_reads_typed_fields_and_rejects_unknown_keys() -> Result<(), DotfilesError> {
+  let docs = StrictYamlLoader::load_from_str(
+    "\
+name: hello
+flag: true
+items:
+  - one
+  - two
+extra: oops
+",
+  )
+  .unwrap();
 
-  let err = validate_yaml_hash_keys("demo", &docs[0], &["a"]).unwrap_err();
+  let mut reader = YamlHashReader::new(&docs[0])?;
+  assert_eq!(reader.required_string("name")?, "hello");
+  assert!(reader.bool_or("flag", false)?);
+  assert!(!reader.bool_or("missing_flag", false)?);
+  assert_eq!(reader.optional_string("missing_str")?, None);
+  assert_eq!(
+    reader.optional_string_array("items")?,
+    vec!["one".to_owned(), "two".to_owned()]
+  );
+  assert!(reader.optional_string_array("missing_items")?.is_empty());
+
+  let err = reader.finish("demo").unwrap_err();
   assert!(err.is_inconsistent_config());
   assert!(err.message().contains("demo"));
-  assert!(err.message().contains('b'));
+  assert!(err.message().contains("extra"));
 
-  let wrong_type =
-    validate_yaml_hash_keys("demo", &StrictYaml::String("x".into()), &["a"]).unwrap_err();
-  assert!(wrong_type.is_wrong_yaml());
+  let mut ok_reader = YamlHashReader::new(&docs[0])?;
+  assert_eq!(ok_reader.required_string("name")?, "hello");
+  assert_eq!(ok_reader.optional_bool("flag")?, Some(true));
+  assert_eq!(ok_reader.optional_string_array("items")?.len(), 2);
+  assert_eq!(ok_reader.optional_string("extra")?, Some("oops".to_owned()));
+  ok_reader.finish("demo")?;
+
+  let mut missing_reader = YamlHashReader::new(&docs[0])?;
+  assert!(
+    missing_reader
+      .required_string("absent")
+      .unwrap_err()
+      .is_missing_config("absent")
+  );
+
+  assert!(
+    YamlHashReader::new(&StrictYaml::String("x".into()))
+      .err()
+      .unwrap()
+      .is_wrong_yaml()
+  );
   Ok(())
 }
