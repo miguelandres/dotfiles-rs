@@ -147,28 +147,41 @@ impl Action for HomebrewInstallAction {
   }
 
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
-    let mut lines = vec![
-      format!("if ! command -v brew >/dev/null 2>&1 && [ ! -x {DEFAULT_BREW_BIN} ]; then"),
-      "  printf '%s\\n' 'Installing Homebrew'".to_owned(),
-      "  /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"".to_owned(),
+    let lines = [
+      "case \"$(uname -s):$(uname -m)\" in",
+      "  Darwin:arm64)",
+      "    _brew_bin=/opt/homebrew/bin/brew",
+      "    _brew_shellenv='eval \"$(/opt/homebrew/bin/brew shellenv)\"'",
+      "    ;;",
+      "  Darwin:*)",
+      "    _brew_bin=/usr/local/bin/brew",
+      "    _brew_shellenv=''",
+      "    ;;",
+      "  Linux:*)",
+      "    _brew_bin=/home/linuxbrew/.linuxbrew/bin/brew",
+      "    _brew_shellenv='eval \"$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)\"'",
+      "    ;;",
+      "  *)",
+      "    printf 'Homebrew is not supported on %s\\n' \"$(uname -s)\" >&2",
+      "    exit 1",
+      "    ;;",
+      "esac",
+      "if ! command -v brew >/dev/null 2>&1 && [ ! -x \"$_brew_bin\" ]; then",
+      "  printf '%s\\n' 'Installing Homebrew'",
+      "  /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"",
+      "  if [ -n \"$_brew_shellenv\" ]; then",
+      "    grep -qxF -- \"$_brew_shellenv\" \"$HOME/.zprofile\" 2>/dev/null || printf '%s\\n' \"$_brew_shellenv\" >> \"$HOME/.zprofile\"",
+      "    grep -qxF -- \"$_brew_shellenv\" \"$HOME/.bash_profile\" 2>/dev/null || printf '%s\\n' \"$_brew_shellenv\" >> \"$HOME/.bash_profile\"",
+      "  fi",
+      "fi",
     ];
-    #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
-    {
-      lines.push(format!(
-        "  grep -qxF '{BREW_SHELLENV_LINE}' \"$HOME/.zprofile\" 2>/dev/null || echo '{BREW_SHELLENV_LINE}' >> \"$HOME/.zprofile\""
-      ));
-      lines.push(format!(
-        "  grep -qxF '{BREW_SHELLENV_LINE}' \"$HOME/.bash_profile\" 2>/dev/null || echo '{BREW_SHELLENV_LINE}' >> \"$HOME/.bash_profile\""
-      ));
-    }
-    lines.push("fi".to_owned());
     Ok(vec![lines.join("\n")])
   }
 }
 
 #[cfg(test)]
 mod tests {
-  use super::{DEFAULT_BREW_BIN, HomebrewInstallAction};
+  use super::HomebrewInstallAction;
   use dotfiles_core::action::Action;
   use std::process::Command;
 
@@ -177,16 +190,17 @@ mod tests {
     let action = HomebrewInstallAction::new();
     let script = action.generate_script().unwrap();
     assert_eq!(script.len(), 1);
-    assert!(script[0].starts_with(&format!(
-      "if ! command -v brew >/dev/null 2>&1 && [ ! -x {DEFAULT_BREW_BIN} ]; then\n"
-    )));
+    assert!(script[0].contains("case \"$(uname -s):$(uname -m)\" in"));
+    assert!(script[0].contains("/opt/homebrew/bin/brew"));
+    assert!(script[0].contains("/usr/local/bin/brew"));
+    assert!(script[0].contains("/home/linuxbrew/.linuxbrew/bin/brew"));
+    assert!(
+      script[0].contains("if ! command -v brew >/dev/null 2>&1 && [ ! -x \"$_brew_bin\" ]; then")
+    );
     assert!(script[0].contains("Installing Homebrew"));
-    #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
-    {
-      assert!(script[0].contains("grep -qxF"));
-      assert!(script[0].contains("$HOME/.zprofile"));
-      assert!(script[0].contains("$HOME/.bash_profile"));
-    }
+    assert!(script[0].contains("grep -qxF --"));
+    assert!(script[0].contains("$HOME/.zprofile"));
+    assert!(script[0].contains("$HOME/.bash_profile"));
 
     // Verify valid zsh syntax
     let syntax = Command::new("zsh")

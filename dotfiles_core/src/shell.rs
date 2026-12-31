@@ -19,13 +19,14 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-//! Helpers for generating POSIX-compliant shell script commands.
+//! Helpers for generating `zsh` shell script commands.
 
 use std::path::Path;
 
 use crate::action::CI_ENV_VARS;
 
-/// Escapes a string so it is treated as a single literal word by a POSIX shell (`/bin/sh`).
+/// Escapes a string so it is treated as a single literal word by POSIX-compatible shells
+/// (including `zsh`).
 ///
 /// Strings composed exclusively of safe shell characters are returned unquoted for readability;
 /// all other strings (including empty strings) are single-quoted with embedded single quotes
@@ -54,7 +55,7 @@ fn shell_escape_tilde_path(path: &str) -> Option<String> {
   }
 }
 
-/// Formats a path for use in a POSIX shell script relative to the current working directory.
+/// Formats a path for use in a generated `zsh` script relative to the current working directory.
 ///
 /// Preserves `~` prefixes as `"$HOME"` and leaves relative paths relative (assuming `$PWD` is the
 /// directory of the corresponding configuration file).
@@ -62,7 +63,7 @@ pub fn shell_escape_relative_path(path: &str) -> String {
   shell_escape_tilde_path(path).unwrap_or_else(|| shell_escape(path))
 }
 
-/// Formats a path so that it resolves to an absolute path at runtime in a POSIX shell script,
+/// Formats a path so that it resolves to an absolute path at runtime in a generated `zsh` script,
 /// without hardcoding any host-specific path prefix.
 ///
 /// * `~` / `~/...` -> `"$HOME"` / `"$HOME"/...`
@@ -83,8 +84,8 @@ pub fn shell_escape_runtime_absolute_path(path: &str) -> String {
 }
 
 /// Returns the parent directory of `path` formatted relative to the current working directory for
-/// a POSIX shell script, or `None` if no parent directory needs to be created (e.g., `~`, `/`, or
-/// a single-component relative path in the current directory).
+/// a generated `zsh` script, or `None` if no parent directory needs to be created (e.g., `~`, `/`,
+/// or a single-component relative path in the current directory).
 pub fn shell_escape_relative_parent_path(path: &str) -> Option<String> {
   if path == "~" {
     return None;
@@ -113,7 +114,7 @@ pub fn shell_cd_command(relative_dir: &str) -> String {
   }
 }
 
-/// Returns a POSIX shell function `is_running_in_ci` that checks all environment variables in
+/// Returns a shell function `is_running_in_ci` that checks all environment variables in
 /// [`CI_ENV_VARS`].
 pub fn ci_check_shell_function() -> String {
   let checks: Vec<String> = CI_ENV_VARS
@@ -127,7 +128,7 @@ pub fn ci_check_shell_function() -> String {
 /// with a symlink-loop error (matches Linux `SYMLOOP_MAX`).
 pub const MAX_SYMLINK_HOPS: usize = 40;
 
-/// Returns a POSIX shell function `resolve_symlink_target` that resolves symlinks up to
+/// Returns a shell function `resolve_symlink_target` that resolves symlinks up to
 /// [`MAX_SYMLINK_HOPS`] levels deep and fails if a symlink loop is encountered.
 pub fn resolve_symlink_target_shell_function() -> String {
   [

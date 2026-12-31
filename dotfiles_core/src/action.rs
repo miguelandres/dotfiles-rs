@@ -59,10 +59,10 @@ pub trait Action {
   /// See [is_running_in_ci()]
   fn skip_in_ci(&self) -> bool;
 
-  /// Generates the POSIX shell commands equivalent to executing this action.
+  /// Generates the `zsh` shell commands equivalent to executing this action.
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError>;
 
-  /// Generates the POSIX shell commands for this action, wrapping them in a runtime CI check when
+  /// Generates the `zsh` shell commands for this action, wrapping them in a runtime CI check when
   /// [skip_in_ci](Self::skip_in_ci) is `true`.
   fn generate_script_with_conditions(&self) -> Result<Vec<String>, DotfilesError> {
     let commands = self.generate_script()?;

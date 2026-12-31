@@ -128,12 +128,14 @@ impl Action for OhMyZshInstallAction {
       "if [ -z \"${ZSH:-}\" ] && [ ! -d \"$HOME/.oh-my-zsh\" ]; then".to_owned(),
       "  if ! command -v zsh >/dev/null 2>&1; then".to_owned(),
       "    printf '%s\\n' 'Installing zsh'".to_owned(),
+      "    case \"$(uname -s)\" in".to_owned(),
+      "      Linux) sudo apt install -y zsh ;;".to_owned(),
+      "      Darwin) brew install zsh ;;".to_owned(),
+      "      *) printf 'Unsupported OS for installing zsh: %s\\n' \"$(uname -s)\" >&2; exit 1 ;;"
+        .to_owned(),
+      "    esac".to_owned(),
+      "  fi".to_owned(),
     ];
-    #[cfg(target_os = "linux")]
-    lines.push("    sudo apt install -y zsh".to_owned());
-    #[cfg(target_os = "macos")]
-    lines.push("    brew install zsh".to_owned());
-    lines.push("  fi".to_owned());
     if !self.skip_chsh {
       lines.push("  if [ \"${SHELL:-}\" != \"$(command -v zsh)\" ]; then".to_owned());
       lines.push("    printf '%s\\n' 'Setting zsh as default shell'".to_owned());
@@ -246,6 +248,9 @@ mod tests {
     assert!(
       script[0].starts_with("if [ -z \"${ZSH:-}\" ] && [ ! -d \"$HOME/.oh-my-zsh\" ]; then\n")
     );
+    assert!(script[0].contains("case \"$(uname -s)\" in"));
+    assert!(script[0].contains("Linux) sudo apt install -y zsh ;;"));
+    assert!(script[0].contains("Darwin) brew install zsh ;;"));
     assert!(!script[0].contains("chsh"));
 
     let with_chsh = OhMyZshInstallAction::new(false);
