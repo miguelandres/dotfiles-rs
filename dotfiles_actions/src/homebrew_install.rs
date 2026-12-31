@@ -154,6 +154,7 @@ impl Action for HomebrewInstallAction {
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
     let mut lines = vec![
       format!("if ! command -v brew >/dev/null 2>&1 && [ ! -x {DEFAULT_BREW_BIN} ]; then"),
+      "  printf '%s\\n' 'Installing Homebrew'".to_owned(),
       "  /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"".to_owned(),
     ];
     #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
@@ -184,6 +185,7 @@ mod tests {
     assert!(script[0].starts_with(&format!(
       "if ! command -v brew >/dev/null 2>&1 && [ ! -x {DEFAULT_BREW_BIN} ]; then\n"
     )));
+    assert!(script[0].contains("Installing Homebrew"));
     #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
     {
       assert!(script[0].contains("grep -qxF"));

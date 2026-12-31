@@ -123,6 +123,7 @@ impl Action for OhMyZshInstallAction {
     let mut lines = vec![
       "if [ -z \"${ZSH:-}\" ] && [ ! -d \"$HOME/.oh-my-zsh\" ]; then".to_owned(),
       "  if ! command -v zsh >/dev/null 2>&1; then".to_owned(),
+      "    printf '%s\\n' 'Installing zsh'".to_owned(),
     ];
     #[cfg(target_os = "linux")]
     lines.push("    sudo apt install -y zsh".to_owned());
@@ -131,9 +132,11 @@ impl Action for OhMyZshInstallAction {
     lines.push("  fi".to_owned());
     if !self.skip_chsh {
       lines.push("  if [ \"${SHELL:-}\" != \"$(command -v zsh)\" ]; then".to_owned());
+      lines.push("    printf '%s\\n' 'Setting zsh as default shell'".to_owned());
       lines.push("    chsh -s \"$(command -v zsh)\"".to_owned());
       lines.push("  fi".to_owned());
     }
+    lines.push("  printf '%s\\n' 'Installing Oh My Zsh'".to_owned());
     lines.push(
       "  sh -c \"$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\""
         .to_owned(),
@@ -244,9 +247,9 @@ mod tests {
     let with_chsh = OhMyZshInstallAction::new(false);
     let chsh_script = with_chsh.generate_script().unwrap();
     assert_eq!(chsh_script.len(), 1);
-    assert!(
-      chsh_script[0].contains("if [ \"${SHELL:-}\" != \"$(command -v zsh)\" ]; then\n    chsh -s \"$(command -v zsh)\"\n  fi")
-    );
+    assert!(chsh_script[0].contains(
+      "if [ \"${SHELL:-}\" != \"$(command -v zsh)\" ]; then\n    printf '%s\\n' 'Setting zsh as default shell'\n    chsh -s \"$(command -v zsh)\"\n  fi"
+    ));
 
     // Running generated script when ~/.oh-my-zsh already exists is a no-op in zsh
     let _lock = ENV_LOCK.lock().unwrap();

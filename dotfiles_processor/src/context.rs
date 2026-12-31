@@ -116,11 +116,17 @@ impl ScriptBuilder {
     f(self)?;
     if self.lines.len() > start_idx {
       let comment = format!("# Subconfig: {label}");
+      let log_line = format!(
+        "printf '%s\\n' {}",
+        shell_escape(&format!("Applying subconfig {label}"))
+      );
       if start_idx > 0 {
         self.lines.insert(start_idx, String::new());
         self.lines.insert(start_idx + 1, comment);
+        self.lines.insert(start_idx + 2, log_line);
       } else {
         self.lines.insert(start_idx, comment);
+        self.lines.insert(start_idx + 1, log_line);
       }
     }
     Ok(())

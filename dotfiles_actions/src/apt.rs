@@ -59,10 +59,16 @@ fn installed_apt_packages(packages: &[String]) -> HashSet<String> {
 fn apt_install_script(items: &[String]) -> String {
   if items.len() == 1 {
     let pkg = shell_escape(&items[0]);
-    return format!(
-      "[ \"$(dpkg-query -W -f='${{Status}}' {pkg} 2>/dev/null || true)\" = 'install ok installed' ] || {}",
-      apt_install_command(items).to_shell_command()
-    );
+    let log_msg = shell_escape(&format!("Installing apt package: {}", items[0]));
+    return [
+      format!(
+        "if [ \"$(dpkg-query -W -f='${{Status}}' {pkg} 2>/dev/null || true)\" != 'install ok installed' ]; then"
+      ),
+      format!("  printf '%s\\n' {log_msg}"),
+      format!("  {}", apt_install_command(items).to_shell_command()),
+      "fi".to_owned(),
+    ]
+    .join("\n");
   }
   let escaped_items: Vec<String> = items.iter().map(|it| shell_escape(it)).collect();
   let items_list = escaped_items.join(" ");
@@ -75,6 +81,7 @@ fn apt_install_script(items: &[String]) -> String {
     "  printf '%s\\n' \"$_installed_packages\" | grep -qxF -- \"$_pkg\" || _missing_packages+=(\"$_pkg\")".to_owned(),
     "done".to_owned(),
     "if [ \"${#_missing_packages[@]}\" -gt 0 ]; then".to_owned(),
+    "  printf 'Installing apt packages: %s\\n' \"${_missing_packages[*]}\"".to_owned(),
     "  sudo apt install -y \"${_missing_packages[@]}\"".to_owned(),
     "fi".to_owned(),
   ]

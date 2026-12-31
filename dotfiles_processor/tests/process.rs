@@ -170,9 +170,15 @@ steps:
   // Intelligent directory navigation across nested and sibling subconfigs
   assert!(script.contains("cd -- \"$(dirname -- \"$0\")\""));
   assert!(script.contains("\ncd ..\n"));
-  assert!(script.contains("# Subconfig: sub_a/a.yaml\ncd sub_a\n"));
-  assert!(script.contains("# Subconfig: deep/c.yaml\ncd deep\n"));
-  assert!(script.contains("# Subconfig: sub_b/b.yaml\ncd ../../sub_b\n"));
+  assert!(script.contains(
+    "# Subconfig: sub_a/a.yaml\nprintf '%s\\n' 'Applying subconfig sub_a/a.yaml'\ncd sub_a\n"
+  ));
+  assert!(script.contains(
+    "# Subconfig: deep/c.yaml\nprintf '%s\\n' 'Applying subconfig deep/c.yaml'\ncd deep\n"
+  ));
+  assert!(script.contains(
+    "# Subconfig: sub_b/b.yaml\nprintf '%s\\n' 'Applying subconfig sub_b/b.yaml'\ncd ../../sub_b\n"
+  ));
 
   // Verify zsh syntax check passes
   let syntax_check = StdCommand::new("zsh")
@@ -273,7 +279,8 @@ steps:
   assert!(!script.contains("is_running_in_ci()"));
   assert!(!script.contains("resolve_symlink_target()"));
   assert!(!script.contains(tmp.to_str().unwrap()));
-  assert!(script.contains("[ -d some_dir ] || mkdir some_dir"));
+  assert!(script.contains("Creating directory some_dir"));
+  assert!(script.contains("mkdir some_dir"));
 
   fs::remove_dir_all(&tmp).unwrap();
   Ok(())

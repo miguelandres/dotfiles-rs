@@ -28,7 +28,8 @@ use dotfiles_core::error::ErrorType;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::path::normalize_path;
 use dotfiles_core::shell::{
-  shell_escape_relative_parent_path, shell_escape_relative_path, shell_escape_runtime_absolute_path,
+  shell_escape, shell_escape_relative_parent_path, shell_escape_relative_path,
+  shell_escape_runtime_absolute_path,
 };
 use dotfiles_core::yaml_util;
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
@@ -375,6 +376,12 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
       ));
     }
 
+    let log_msg = shell_escape(&format!(
+      "Creating symlink {} -> {}",
+      self.path(),
+      self.target()
+    ));
+    link_block.push(format!("  printf '%s\\n' {log_msg}"));
     link_block.push(format!("  ln -s {target_ref} {path}"));
     link_block.push("fi".to_owned());
     commands.push(link_block.join("\n"));
