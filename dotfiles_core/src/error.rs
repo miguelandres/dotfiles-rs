@@ -194,7 +194,7 @@ impl DotfilesError {
     )
   }
 
-  /// Returns whether the error is a wrong yaml type.
+  /// Returns whether the error is a YAML parse error.
   pub fn is_yaml_parse_error(&self) -> bool {
     matches!(
       &self.error_type,
@@ -223,7 +223,7 @@ impl DotfilesError {
     }
   }
 
-  /// Creates a new Dotfiles error with the given message and error type
+  /// Creates a new [`DotfilesError`] for an unexpected YAML value type.
   pub fn from_wrong_yaml(
     message: String,
     wrong_yaml: StrictYaml,
@@ -237,7 +237,7 @@ impl DotfilesError {
       },
     }
   }
-  /// Creates a new Dotfiles error with the given message and error type
+  /// Creates a new [`DotfilesError`] wrapping an [`std::io::Error`].
   pub fn from_io_error(io_error: std::io::Error) -> Self {
     DotfilesError {
       message: io_error.to_string(),

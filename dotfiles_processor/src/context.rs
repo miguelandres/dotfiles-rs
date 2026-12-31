@@ -228,7 +228,7 @@ impl Context {
               Ok(())
             } else {
               Err(DotfilesError::from(
-                format!("Found a  {key} section which I don't know how to process"),
+                format!("Found a {key} section which I don't know how to process"),
                 dotfiles_core::error::ErrorType::InconsistentConfigurationError,
               ))
             }

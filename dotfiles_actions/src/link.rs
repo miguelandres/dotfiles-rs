@@ -122,7 +122,7 @@ impl LinkDefaults {
 pub struct LinkAction<F: FileSystem + UnixFileSystem> {
   /// Skips this action if it is running in a CI environment.
   skip_in_ci: bool,
-  /// FileSystem to use to create the directory.
+  /// FileSystem to use to create the symlink.
   ///
   /// Having a filesystem instance here allows us to use fakes/mocks to use
   /// in unit tests.
@@ -155,9 +155,9 @@ pub struct LinkAction<F: FileSystem + UnixFileSystem> {
   current_dir: PathBuf,
 }
 
-/// A native create action that works on the real filesystem.
+/// A native link action that works on the real filesystem.
 pub type NativeLinkAction = LinkAction<OsFileSystem>;
-/// A Fake create action that works on a fake test filesystem.
+/// A fake link action that works on a fake test filesystem.
 pub type FakeLinkAction = LinkAction<FakeFileSystem>;
 
 impl<F: FileSystem + UnixFileSystem> LinkAction<F> {

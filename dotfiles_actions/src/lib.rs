@@ -30,6 +30,7 @@
 //! - [create]: Creates a new directory
 //! - [exec]: runs a command in the shell
 //! - [homebrew_install]: installs [homebrew](http://brew.sh).
+//! - [install_command]: Shared command runner for package manager install commands.
 //! - [link]: Creates a symlink to a file or directory
 //! - [ohmyzsh_install]: installs ohmyzsh
 pub mod apt;
