@@ -32,12 +32,11 @@ use dotfiles_actions::link::{LinkDefaults, NativeLinkAction};
 use dotfiles_core::Action;
 use dotfiles_core::action::is_running_in_ci;
 use dotfiles_core::error::{DotfilesError, ErrorType};
-use dotfiles_core::path::relative_path;
 use dotfiles_core::yaml_util::{map_yaml_array, process_yaml_hash_until_first_err};
 use log::info;
 use strict_yaml_rust::StrictYaml;
 
-use crate::context::{Context, ScriptBuilder};
+use crate::context::{Context, ScriptBuilder, display_relative_path};
 
 /// Typed default settings for all action types within a [`Context`].
 #[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
@@ -127,16 +126,7 @@ impl Step {
     builder: &mut ScriptBuilder,
   ) -> Result<(), DotfilesError> {
     if let Step::Subconfig(subcontext) = self {
-      let label = relative_path(context_dir, subcontext.file())
-        .and_then(|p| p.to_str().map(ToOwned::to_owned))
-        .or_else(|| {
-          subcontext
-            .file()
-            .file_name()
-            .and_then(|n| n.to_str())
-            .map(ToOwned::to_owned)
-        })
-        .unwrap_or_else(|| "subconfig".to_owned());
+      let label = display_relative_path(context_dir, subcontext.file(), "subconfig");
       return builder.push_subconfig(label, |b| subcontext.collect_script(b));
     }
 
