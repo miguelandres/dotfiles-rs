@@ -6,7 +6,6 @@ edition.workspace = true
 
 [dependencies]
 getset.workspace = true
-home.workspace = true
 log.workspace = true
 strict-yaml-rust.workspace = true
 

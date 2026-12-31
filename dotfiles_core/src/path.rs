@@ -23,7 +23,7 @@
 //! configs.
 
 #[cfg(unix)]
-use home::home_dir;
+use std::env::home_dir;
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Component, Path, PathBuf};
