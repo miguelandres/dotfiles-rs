@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"enum":["ErrorType"],"fn":["execution_error","fold_until_first_err"],"struct":["DotfilesError"]};
+window.SIDEBAR_ITEMS = {"enum":["ErrorType","ExecutionFailure"],"fn":["fold_until_first_err"],"struct":["DotfilesError"]};

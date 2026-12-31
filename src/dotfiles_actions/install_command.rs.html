@@ -21,7 +21,7 @@
 <a href=#21 id=21 data-nosnippet>21</a>
 <a href=#22 id=22 data-nosnippet>22</a></span><span class="doccomment">//! Common representation for package-manager commands (e.g. `brew`, `apt`, `mas`).
 <a href=#23 id=23 data-nosnippet>23</a>
-<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">use </span>dotfiles_core::{error::DotfilesError, exec_wrapper::execute_commands, shell::shell_escape};
+<a href=#24 id=24 data-nosnippet>24</a></span><span class="kw">use </span>dotfiles_core::{error::DotfilesError, exec_wrapper::execute_command, shell::shell_escape};
 <a href=#25 id=25 data-nosnippet>25</a><span class="kw">use </span>getset::{CopyGetters, Getters};
 <a href=#26 id=26 data-nosnippet>26</a><span class="kw">use </span>log::{debug, info};
 <a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span>std::process::Command;
@@ -86,8 +86,8 @@
 <a href=#86 id=86 data-nosnippet>86</a>    <span class="macro">debug!</span>(<span class="string">"Running command: {}"</span>, <span class="self">self</span>.to_shell_command());
 <a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">let </span><span class="kw-2">mut </span>cmd = Command::new(<span class="self">self</span>.program);
 <a href=#88 id=88 data-nosnippet>88</a>    cmd.args(<span class="kw-2">&amp;</span><span class="self">self</span>.args);
-<a href=#89 id=89 data-nosnippet>89</a>    execute_commands(
-<a href=#90 id=90 data-nosnippet>90</a>      <span class="macro">vec!</span>[cmd],
+<a href=#89 id=89 data-nosnippet>89</a>    execute_command(
+<a href=#90 id=90 data-nosnippet>90</a>      <span class="kw-2">&amp;mut </span>cmd,
 <a href=#91 id=91 data-nosnippet>91</a>      <span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"Couldn't {} {}"</span>, <span class="self">self</span>.action_name, item_list),
 <a href=#92 id=92 data-nosnippet>92</a>      <span class="kw-2">&amp;</span><span class="macro">format!</span>(
 <a href=#93 id=93 data-nosnippet>93</a>        <span class="string">"Unexpected error while {} {}"</span>,

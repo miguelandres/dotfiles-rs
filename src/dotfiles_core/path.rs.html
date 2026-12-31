@@ -36,7 +36,7 @@
 <a href=#36 id=36 data-nosnippet>36</a>  file_name: <span class="kw-2">&amp;</span>Path,
 <a href=#37 id=37 data-nosnippet>37</a>  current_dir: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Path&gt;,
 <a href=#38 id=38 data-nosnippet>38</a>) -&gt; <span class="prelude-ty">Result</span>&lt;PathBuf, DotfilesError&gt; {
-<a href=#39 id=39 data-nosnippet>39</a>  <span class="kw">let </span>path = process_home_dir_in_path(<span class="kw-2">&amp;</span>PathBuf::from(file_name));
+<a href=#39 id=39 data-nosnippet>39</a>  <span class="kw">let </span>path = process_home_dir_in_path(file_name);
 <a href=#40 id=40 data-nosnippet>40</a>  <span class="prelude-val">Ok</span>(<span class="kw">if </span>path.is_absolute() {
 <a href=#41 id=41 data-nosnippet>41</a>    path
 <a href=#42 id=42 data-nosnippet>42</a>  } <span class="kw">else </span>{
