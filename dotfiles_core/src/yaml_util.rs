@@ -116,22 +116,37 @@ impl<'a> YamlHashReader<'a> {
     )
   }
 
+  /// Verifies that every key in the underlying YAML hash was consumed, calling `on_unknown` to
+  /// construct the error for the first unread key.
+  ///
+  /// # Errors
+  /// * [`ErrorType::UnexpectedYamlTypeError`] if the hash contains non-string keys.
+  /// * The error returned by `on_unknown` if any key was not read.
+  pub fn finish_with<F>(self, on_unknown: F) -> Result<(), DotfilesError>
+  where
+    F: FnOnce(&str) -> DotfilesError,
+  {
+    for key in self.hash.keys() {
+      let key = parse_as_string(key)?;
+      if !self.seen.contains(&key) {
+        return Err(on_unknown(&key));
+      }
+    }
+    Ok(())
+  }
+
   /// Verifies that every key in the underlying YAML hash was consumed.
   ///
   /// # Errors
   /// * [`ErrorType::UnexpectedYamlTypeError`] if the hash contains non-string keys.
   /// * [`ErrorType::InconsistentConfigurationError`] if any key was not read.
   pub fn finish(self, action_type: &str) -> Result<(), DotfilesError> {
-    for key in self.hash.keys() {
-      let key = parse_as_string(key)?;
-      if !self.seen.contains(&key) {
-        return Err(DotfilesError::from(
-          format!("Action type `{action_type}` could not parse settings, unknown setting: {key}"),
-          ErrorType::InconsistentConfigurationError,
-        ));
-      }
-    }
-    Ok(())
+    self.finish_with(|key| {
+      DotfilesError::from(
+        format!("Action type `{action_type}` could not parse settings, unknown setting: {key}"),
+        ErrorType::InconsistentConfigurationError,
+      )
+    })
   }
 }
 

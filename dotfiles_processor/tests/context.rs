@@ -224,6 +224,29 @@ steps:
   Ok(())
 }
 
+#[test]
+fn context_fails_on_unknown_top_level_section() -> Result<(), DotfilesError> {
+  let tmp = tempfile::tempdir().unwrap();
+  let unknown_yaml = tmp.path().join("unknown.yaml");
+  fs::write(
+    &unknown_yaml,
+    "\
+steps:
+  - create:
+      - some_dir
+extra:
+  - unexpected
+",
+  )
+  .unwrap();
+
+  let mut ctx = Context::try_from(unknown_yaml.as_path())?;
+  let err = ctx.parse_file().unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected: {err}");
+  assert!(err.message().contains("extra"));
+  Ok(())
+}
+
 fn get_test_file(file_name: &str) -> PathBuf {
   let base_dir = env!("CARGO_MANIFEST_DIR");
   let mut file: PathBuf = PathBuf::from_str(base_dir).unwrap();

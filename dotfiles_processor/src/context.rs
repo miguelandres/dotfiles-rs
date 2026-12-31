@@ -33,7 +33,7 @@ use dotfiles_core::{
     ci_check_shell_function, log_file_shell_function, log_step_shell_function,
     resolve_symlink_target_shell_function, shell_cd_command, shell_escape,
   },
-  yaml_util::{fold_hash_until_first_err, map_yaml_array, read_yaml_file},
+  yaml_util::{YamlHashReader, fold_hash_until_first_err, map_yaml_array, read_yaml_file},
 };
 use getset::Getters;
 use log::{debug, info, warn};
@@ -240,54 +240,46 @@ impl Context {
             ErrorType::InconsistentConfigurationError,
           ));
         }
-        if let Some(yaml_first) = yaml.first()
-          && let Some(hash) = yaml_first.as_hash()
-        {
-          if let Some(yaml_defaults) = hash.get(&StrictYaml::String("defaults".into())) {
-            self.defaults.apply_yaml(yaml_defaults)?;
-          }
-          if let Some(yaml_steps) = hash.get(&StrictYaml::String("steps".into())) {
-            self.steps = Self::parse_steps(&self.defaults, yaml_steps, self, ancestors)?;
-            let step_word = if self.steps.len() == 1 {
-              "step"
-            } else {
-              "steps"
-            };
-            debug!(
-              "Parsed {} {step_word} from {}",
-              self.steps.len(),
-              self.file.display()
-            );
-          } else {
-            warn!(
-              "File {} does not contain any steps to parse",
-              self.file.display()
-            );
-          }
-
-          fold_hash_until_first_err(
-            yaml_first,
-            Ok(()),
-            |key, _| {
-              if key == "defaults" || key == "steps" {
-                Ok(())
-              } else {
-                Err(DotfilesError::from(
-                  format!("Found a {key} section which I don't know how to process"),
-                  dotfiles_core::error::ErrorType::InconsistentConfigurationError,
-                ))
-              }
-            },
-            |_, _| Ok(()),
-          )
-        } else {
-          Err(DotfilesError::from_wrong_yaml(
+        let Some(yaml_first) = yaml.first() else {
+          return Err(DotfilesError::from_wrong_yaml(
             "StrictYaml file root is expected to be a hash that contains defaults and steps"
               .to_owned(),
             StrictYaml::BadValue,
             StrictYaml::Hash(Default::default()),
-          ))
+          ));
+        };
+
+        let mut reader = YamlHashReader::new(yaml_first)?;
+        reader.optional_value("defaults", |yaml_defaults| {
+          self.defaults.apply_yaml(yaml_defaults)
+        })?;
+        if let Some(steps) = reader.optional_value("steps", |yaml_steps| {
+          Self::parse_steps(&self.defaults, yaml_steps, self, ancestors)
+        })? {
+          self.steps = steps;
+          let step_word = if self.steps.len() == 1 {
+            "step"
+          } else {
+            "steps"
+          };
+          debug!(
+            "Parsed {} {step_word} from {}",
+            self.steps.len(),
+            self.file.display()
+          );
+        } else {
+          warn!(
+            "File {} does not contain any steps to parse",
+            self.file.display()
+          );
         }
+
+        reader.finish_with(|key| {
+          DotfilesError::from(
+            format!("Found a {key} section which I don't know how to process"),
+            ErrorType::InconsistentConfigurationError,
+          )
+        })
       })
     };
     ancestors.pop();
