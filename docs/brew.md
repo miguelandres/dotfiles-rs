@@ -23,6 +23,8 @@ You can use this brew action itself to install `mas`
 > `force_casks` and `adopt_casks` are mutually exclusive and brew will fail to
 > run if you enable both. See the [homebrew documentation](https://docs.brew.sh/Manpage#install-options-formulacask-)
 
+* `auto_trust_taps` (default: false): if true, runs `brew trust` on each tap
+  before running `brew tap`.
 * `tap` (optional): a list of homebrew taps to use
 * `formula` (optional): a list of formulae to install
 * `cask` (optional): a list of casks to install
@@ -35,8 +37,8 @@ You can use this brew action itself to install `mas`
 ```yaml
   - brew:
       tap:
-        # for different versions of temurin
-        - homebrew/cask-versions
+        # custom third-party tap
+        - miguelandres/homebrew-tap
       formula:
         - vim
       cask:

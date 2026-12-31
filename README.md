@@ -3,7 +3,12 @@
 [![Build Status](https://github.com/miguelandres/dotfiles-rs/actions/workflows/rust_build_and_test.yml/badge.svg?branch=main)](https://github.com/miguelandres/dotfiles-rs/actions/workflows/rust_build_and_test.yml)
 [![Rust Documentation](https://github.com/miguelandres/dotfiles-rs/actions/workflows/rust_doc_generator.yml/badge.svg?branch=main)](https://miguelandres.github.io/dotfiles-rs/dotfiles_core/index.html)
 
-[Rust Documentation](https://miguelandres.github.io/dotfiles-rs/dotfiles_core/index.html)
+Rust Documentation: [`dotfiles_core`][doc-core] |
+[`dotfiles_actions`][doc-actions] | [`dotfiles_processor`][doc-processor]
+
+[doc-core]: https://miguelandres.github.io/dotfiles-rs/dotfiles_core/index.html
+[doc-actions]: https://miguelandres.github.io/dotfiles-rs/dotfiles_actions/index.html
+[doc-processor]: https://miguelandres.github.io/dotfiles-rs/dotfiles_processor/index.html
 
 Dotfiles-rs is an automation framework that can be used for dotfiles
 configuration. It was inspired by
@@ -39,7 +44,7 @@ steps:
  - create:
   - ~/src
  - exec:
-   - 'cd ~/src && git clone git://github.com/miguelandres/dotfiles_v2'
+   - 'cd ~/src && git clone https://github.com/miguelandres/dotfiles_v2'
  - create:
   - dir: ~/.oh-my-zsh/custom
     create_parent_dirs: true
@@ -78,7 +83,7 @@ steps:
   - ~/src
   - dir: ~/.vim/plugins
     create_parent_dirs: true
-  - path: ~/.oh-my-zsh/custom
+  - dir: ~/.oh-my-zsh/custom
     create_parent_dirs: true
 ```
 
@@ -110,3 +115,27 @@ steps:
   path
 * `exec` actions run with the current directory set to the directory that
   contains the configuration file
+
+## CLI Usage
+
+### Subcommands
+
+* `dotfiles apply-config <FILE> [-n|--dry-run]`: applies the configuration in
+  `<FILE>`. Pass `-n` / `--dry-run` to validate the configuration without
+  executing actions.
+* `dotfiles generate-script <FILE> [-o|--output <PATH>]`: generates a portable
+  `zsh` script equivalent to applying `<FILE>`. Prints to stdout if `-o` is
+  omitted, or writes an executable script to `<PATH>`.
+* `dotfiles install-homebrew`: installs Homebrew on macOS or Linux.
+* `dotfiles install-oh-my-zsh [--skip-chsh]`: installs Oh My Zsh and sets
+  `zsh` as the default shell unless `--skip-chsh` is passed.
+
+### Logging Flags
+
+All subcommands accept the following mutually exclusive global logging flags
+(defaulting to `info`):
+
+* `-v`, `--verbose`: increases verbosity (`-v` for `debug`, `-vv` for `trace`).
+* `-q`, `--quiet`: suppresses informational and warning logs (errors only).
+* `-l`, `--log-level`, `--log-level-filter <LEVEL>`: sets the log level
+  explicitly (`off`, `error`, `warn`, `info`, `debug`, `trace`).

@@ -14,7 +14,7 @@ created subcontext.
 # invoked from this file.
 defaults:
   create:
-    force: true
+    create_parent_dirs: true
   exec:
     echo: true
   brew:

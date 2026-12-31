@@ -14,6 +14,7 @@ The `apt` action allows you to install packages using `apt`.
         - fzf
   - apt:
       # This is a separate apt action so it can be skipped in CI.
+      skip_in_ci: true
       package:
         - python3
 ```

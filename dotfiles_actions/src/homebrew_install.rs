@@ -20,7 +20,7 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 //! This module contains the [HomebrewInstallAction] that installs
-//! homebrew on a macOS computer
+//! Homebrew on macOS or Linux.
 
 use dotfiles_core::action::Action;
 use dotfiles_core::error::DotfilesError;

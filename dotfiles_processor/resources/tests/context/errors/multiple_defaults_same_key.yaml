@@ -1,4 +1,4 @@
 defaults:
   create:
-    force: true
-    force: true
+    create_parent_dirs: true
+    create_parent_dirs: true

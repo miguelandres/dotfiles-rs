@@ -10,7 +10,7 @@ You can just list commands to run
 
 ```yaml
   - exec:
-    - git clone git://github.com/miguelandres/dotfiles-rs
+    - git clone https://github.com/miguelandres/dotfiles-rs
     - ls
 ```
 
@@ -24,7 +24,7 @@ You can just list commands to run
 
 ```yaml
   - exec:
-    - cmd: git clone git://github.com/miguelandres/dotfiles-rs
+    - cmd: git clone https://github.com/miguelandres/dotfiles-rs
       description: Cloning repo
       echo: true
     - ls dotfiles-rs

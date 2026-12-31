@@ -47,12 +47,7 @@ fn brew_action_force_casks_parsed() -> Result<(), DotfilesError> {
   assert!(!action.auto_trust_taps());
   assert_eq!(
     action.taps().to_owned(),
-    Vec::from([
-      "homebrew/cask",
-      "homebrew/cask-fonts",
-      "miguelandres/homebrew-tap",
-      "spotify/public"
-    ])
+    Vec::from(["miguelandres/homebrew-tap", "spotify/public"])
   );
   assert_eq!(action.casks().to_owned(), Vec::from(["firefox"]));
   assert_eq!(action.formulae().to_owned(), Vec::from(["fzf", "zsh"]));
@@ -77,12 +72,7 @@ fn brew_action_adopt_casks_parsed() -> Result<(), DotfilesError> {
   assert!(!action.auto_trust_taps());
   assert_eq!(
     action.taps().to_owned(),
-    Vec::from([
-      "homebrew/cask",
-      "homebrew/cask-fonts",
-      "miguelandres/homebrew-tap",
-      "spotify/public"
-    ])
+    Vec::from(["miguelandres/homebrew-tap", "spotify/public"])
   );
   assert_eq!(action.casks().to_owned(), Vec::from(["firefox"]));
   assert_eq!(action.formulae().to_owned(), Vec::from(["fzf", "zsh"]));
@@ -106,12 +96,7 @@ fn brew_action_with_mas_parsed() -> Result<(), DotfilesError> {
   assert!(!action.auto_trust_taps());
   assert_eq!(
     action.taps().to_owned(),
-    Vec::from([
-      "homebrew/cask",
-      "homebrew/cask-fonts",
-      "miguelandres/homebrew-tap",
-      "spotify/public"
-    ])
+    Vec::from(["miguelandres/homebrew-tap", "spotify/public"])
   );
   assert_eq!(action.casks().to_owned(), vec!["firefox"]);
   assert_eq!(action.formulae().to_owned(), vec!["fzf", "zsh"]);
@@ -143,12 +128,7 @@ fn brew_action_auto_trust_taps_parsed() -> Result<(), DotfilesError> {
   assert!(action.auto_trust_taps());
   assert_eq!(
     action.taps().to_owned(),
-    Vec::from([
-      "homebrew/cask",
-      "homebrew/cask-fonts",
-      "miguelandres/homebrew-tap",
-      "spotify/public"
-    ])
+    Vec::from(["miguelandres/homebrew-tap", "spotify/public"])
   );
   assert_eq!(action.casks().to_owned(), Vec::from(["firefox"]));
   assert_eq!(action.formulae().to_owned(), Vec::from(["fzf", "zsh"]));
@@ -269,14 +249,6 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
   assert_eq!(
     action.generate_script()?,
     vec![
-      "printf '%s\\n' 'Trusting Homebrew tap: homebrew/cask'",
-      "brew trust homebrew/cask",
-      "printf '%s\\n' 'Tapping Homebrew tap: homebrew/cask'",
-      "brew tap homebrew/cask",
-      "printf '%s\\n' 'Trusting Homebrew tap: homebrew/cask-fonts'",
-      "brew trust homebrew/cask-fonts",
-      "printf '%s\\n' 'Tapping Homebrew tap: homebrew/cask-fonts'",
-      "brew tap homebrew/cask-fonts",
       "printf '%s\\n' 'Trusting Homebrew tap: miguelandres/homebrew-tap'",
       "brew trust miguelandres/homebrew-tap",
       "printf '%s\\n' 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
@@ -325,10 +297,6 @@ fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), Dotfile
   assert_eq!(
     action.generate_script()?,
     vec![
-      "printf '%s\\n' 'Tapping Homebrew tap: homebrew/cask'",
-      "brew tap homebrew/cask",
-      "printf '%s\\n' 'Tapping Homebrew tap: homebrew/cask-fonts'",
-      "brew tap homebrew/cask-fonts",
       "printf '%s\\n' 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
       "brew tap miguelandres/homebrew-tap",
       "printf '%s\\n' 'Tapping Homebrew tap: spotify/public'",
