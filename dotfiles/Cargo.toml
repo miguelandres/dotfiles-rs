@@ -5,7 +5,7 @@ authors.workspace = true
 edition.workspace = true
 
 [dependencies]
-clap = { version = "4.0.13", features = ["derive"] }
-dotfiles_processor = { path = "../dotfiles_processor" }
-log = "0.4.14"
-simplelog = "^0.12.0"
+clap.workspace = true
+dotfiles_processor.workspace = true
+log.workspace = true
+simplelog.workspace = true

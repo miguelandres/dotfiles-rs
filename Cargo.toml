@@ -8,6 +8,20 @@ members = [
 resolver = "3"
 
 [workspace.package]
-version = "3.0.2"
+version = "3.1.0"
 authors = ["Miguel Barreto <miguelandres@users.noreply.github.com>"]
 edition = "2024"
+
+[workspace.dependencies]
+clap = { version = "4.0.13", features = ["derive"] }
+derivative = "2.2.0"
+dotfiles_actions = { path = "dotfiles_actions" }
+dotfiles_core = { path = "dotfiles_core" }
+dotfiles_processor = { path = "dotfiles_processor" }
+filesystem = { git = "https://github.com/miguelandres/filesystem-rs" }
+getset = "0.1.2"
+home = "0.5.4"
+log = "0.4.14"
+simplelog = "^0.12.0"
+strict-yaml-rust = "0.2.0"
+subprocess = "1.0.0"

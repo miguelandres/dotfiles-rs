@@ -5,8 +5,8 @@ authors.workspace = true
 edition.workspace = true
 
 [dependencies]
-getset = "0.1.2"
-home = "0.5.4"
-log = "0.4.14"
-strict-yaml-rust = "0.2.0"
-subprocess = "1.0.0"
+getset.workspace = true
+home.workspace = true
+log.workspace = true
+strict-yaml-rust.workspace = true
+subprocess.workspace = true

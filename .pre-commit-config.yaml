@@ -43,7 +43,6 @@ repos:
       - id: fix-byte-order-marker
       - id: sort-simple-yaml
       - id: trailing-whitespace
-      - id: trailing-whitespace
   - repo: https://github.com/jumanjihouse/pre-commit-hooks
     rev: 3.0.0
     hooks:
