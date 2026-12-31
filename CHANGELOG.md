@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v3.2.1] - 2026-12-31
+### :bug: Bug Fixes
+- [`be0a8f8`](https://github.com/miguelandres/dotfiles-rs/commit/be0a8f88990d512f02e3ada06805f40ccca2adf9) - gate platform-specific brew helpers and process imports to fix dead-code warnings *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+### :wrench: Chores
+- [`b3076a6`](https://github.com/miguelandres/dotfiles-rs/commit/b3076a6e96cabce6703e879a922b6562aba490b6) - bump workspace version to 3.2.1 *(commit by [@miguelandres](https://github.com/miguelandres))*
+
+
 ## [v3.2.0] - 2026-12-31
 ### :sparkles: New Features
 - [`414b46e`](https://github.com/miguelandres/dotfiles-rs/commit/414b46e7ca63d687699c3671da9681ee1e1ca40f) - **scripts**: add colored log_file and log_step helper functions *(commit by [@miguelandres](https://github.com/miguelandres))*
@@ -141,3 +149,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v3.0.2]: https://github.com/miguelandres/dotfiles-rs/compare/v3.0.1...v3.0.2
 [v3.1.0]: https://github.com/miguelandres/dotfiles-rs/compare/v3.0.2...v3.1.0
 [v3.2.0]: https://github.com/miguelandres/dotfiles-rs/compare/v3.1.0...v3.2.0
+[v3.2.1]: https://github.com/miguelandres/dotfiles-rs/compare/v3.2.0...v3.2.1
