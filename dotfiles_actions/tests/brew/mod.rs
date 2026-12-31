@@ -171,6 +171,72 @@ fn brew_action_rejects_unknown_keys() {
 }
 
 #[test]
+fn brew_action_rejects_mutually_exclusive_cask_options() {
+  use strict_yaml_rust::StrictYamlLoader;
+
+  // Both set directly on the step
+  let docs =
+    StrictYamlLoader::load_from_str("force_casks: true\nadopt_casks: true\ncask:\n  - firefox\n")
+      .unwrap();
+  let err = dotfiles_actions::brew::parse_action_list(
+    &BrewDefaults::default(),
+    &docs[0],
+    &PathBuf::from("/home/user"),
+  )
+  .unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected error: {err}");
+
+  // One inherited from defaults, the other enabled on the step
+  let force_defaults = BrewDefaults {
+    force_casks: true,
+    ..Default::default()
+  };
+  let step_adopt = StrictYamlLoader::load_from_str("adopt_casks: true\n").unwrap();
+  let inherited_err = dotfiles_actions::brew::parse_action_list(
+    &force_defaults,
+    &step_adopt[0],
+    &PathBuf::from("/home/user"),
+  )
+  .unwrap_err();
+  assert!(
+    inherited_err.is_inconsistent_config(),
+    "unexpected error: {inherited_err}"
+  );
+
+  // Explicitly disabling inherited force_casks while enabling adopt_casks succeeds
+  let override_docs =
+    StrictYamlLoader::load_from_str("adopt_casks: true\nforce_casks: false\n").unwrap();
+  let mut actions = dotfiles_actions::brew::parse_action_list(
+    &force_defaults,
+    &override_docs[0],
+    &PathBuf::from("/home/user"),
+  )
+  .unwrap();
+  let action = actions.pop().unwrap();
+  assert!(action.adopt_casks());
+  assert!(!action.force_casks());
+
+  // Defaults hash itself rejects having both enabled, while allowing switching via override
+  let mut defaults = BrewDefaults {
+    force_casks: true,
+    ..Default::default()
+  };
+  assert!(
+    defaults
+      .apply_yaml(&step_adopt[0])
+      .unwrap_err()
+      .is_inconsistent_config()
+  );
+  let mut switched = BrewDefaults {
+    force_casks: true,
+    ..Default::default()
+  };
+  switched.apply_yaml(&override_docs[0]).unwrap();
+  assert!(switched.adopt_casks);
+  assert!(!switched.force_casks);
+}
+
+#[test]
 fn mac_app_store_command_construction() {
   let apps = vec![
     MacAppStoreItem::from((123, "Excel".to_owned())),

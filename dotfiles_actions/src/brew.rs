@@ -156,6 +156,18 @@ pub struct BrewDefaults {
   pub skip_in_ci: bool,
 }
 
+fn validate_cask_options(force_casks: bool, adopt_casks: bool) -> Result<(), DotfilesError> {
+  if force_casks && adopt_casks {
+    return Err(DotfilesError::from(
+      format!(
+        "Action type `brew` cannot enable both `{FORCE_CASKS_SETTING}` and `{ADOPT_CASKS_SETTING}` at the same time"
+      ),
+      ErrorType::InconsistentConfigurationError,
+    ));
+  }
+  Ok(())
+}
+
 impl BrewDefaults {
   /// Applies default overrides from a YAML hash.
   pub fn apply_yaml(&mut self, yaml: &StrictYaml) -> Result<(), DotfilesError> {
@@ -180,7 +192,8 @@ impl BrewDefaults {
         format!("Action type `brew` could not parse settings, unknown setting: {key}"),
         ErrorType::InconsistentConfigurationError,
       )),
-    })
+    })?;
+    validate_cask_options(self.force_casks, self.adopt_casks)
   }
 }
 
@@ -566,6 +579,7 @@ pub fn parse_action_list(
     get_optional_boolean_from_yaml_hash(FORCE_CASKS_SETTING, yaml)?.unwrap_or(defaults.force_casks);
   let adopt_casks =
     get_optional_boolean_from_yaml_hash(ADOPT_CASKS_SETTING, yaml)?.unwrap_or(defaults.adopt_casks);
+  validate_cask_options(force_casks, adopt_casks)?;
   let auto_trust_taps = get_optional_boolean_from_yaml_hash(AUTO_TRUST_TAPS_SETTING, yaml)?
     .unwrap_or(defaults.auto_trust_taps);
   let skip_in_ci =
