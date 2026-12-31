@@ -32,12 +32,12 @@ use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard};
 use strict_yaml_rust::StrictYaml;
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub mod fake_apt;
 #[cfg(unix)]
 pub mod fake_brew;
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub use fake_apt::FakeAptEnv;
 #[cfg(unix)]
 pub use fake_brew::FakeBrewEnv;

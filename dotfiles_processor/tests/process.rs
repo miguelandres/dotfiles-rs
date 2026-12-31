@@ -414,3 +414,53 @@ steps:
   fs::remove_dir_all(&fresh).unwrap();
   Ok(())
 }
+
+#[test]
+fn generate_script_supports_apt_and_brew_across_all_oses() -> Result<(), DotfilesError> {
+  let tmp = unique_temp_dir("dotfiles_cross_os_script");
+  let yaml_path = tmp.join("cross_os.yaml");
+  fs::write(
+    &yaml_path,
+    "\
+defaults:
+  apt:
+    skip_in_ci: false
+  brew:
+    force_casks: true
+steps:
+  - apt:
+      package:
+        - fzf
+  - brew:
+      tap:
+        - user/tap
+      formula:
+        - ripgrep
+      cask:
+        - firefox
+      mas:
+        Excel: '123'
+",
+  )
+  .unwrap();
+
+  let mut ctx = Context::try_from(yaml_path.as_path())?;
+  ctx.parse_file()?;
+  let script = ctx.generate_script()?;
+
+  assert!(script.contains("sudo apt install -y fzf"));
+  assert!(script.contains("brew tap user/tap"));
+  assert!(script.contains("brew install ripgrep"));
+  assert!(script.contains("brew install --cask --force firefox"));
+  assert!(script.contains("# Mac App Store: Excel (123)"));
+  assert!(script.contains("mas install 123"));
+
+  #[cfg(not(target_os = "linux"))]
+  {
+    let err = ctx.run().unwrap_err();
+    assert!(err.is_unsupported_os(), "unexpected error: {err}");
+  }
+
+  fs::remove_dir_all(&tmp).unwrap();
+  Ok(())
+}
