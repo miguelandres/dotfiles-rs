@@ -253,3 +253,113 @@ fn create_action_generates_script() -> Result<(), DotfilesError> {
   );
   Ok(())
 }
+
+#[test]
+fn create_dir_is_idempotent() -> Result<(), DotfilesError> {
+  let fs = FakeFileSystem::new();
+  setup_fs(&fs)?;
+
+  let plain = FakeCreateAction::new(
+    fs.clone(),
+    false,
+    String::from("/home/user/target"),
+    false,
+    PathBuf::from("/home/user"),
+  );
+  plain.execute()?;
+  plain.execute()?;
+  assert!(fs.is_dir("/home/user/target"));
+
+  let nested = FakeCreateAction::new(
+    fs.clone(),
+    false,
+    String::from("/home/user/a/b/c"),
+    true,
+    PathBuf::from("/home/user"),
+  );
+  nested.execute()?;
+  nested.execute()?;
+  assert!(fs.is_dir("/home/user/a/b/c"));
+  Ok(())
+}
+
+#[test]
+fn create_dir_fails_when_regular_file_exists() {
+  let fs = FakeFileSystem::new();
+  setup_fs(&fs).expect("Failure setting up FakeFileSystem");
+  fs.create_file("/home/user/existing_file", "hello").unwrap();
+
+  let plain = FakeCreateAction::new(
+    fs.clone(),
+    false,
+    String::from("/home/user/existing_file"),
+    false,
+    PathBuf::from("/home/user"),
+  );
+  check_action_fail(&plain, "Should fail when a file already exists".into());
+
+  let with_parents = FakeCreateAction::new(
+    fs,
+    false,
+    String::from("/home/user/existing_file"),
+    true,
+    PathBuf::from("/home/user"),
+  );
+  check_action_fail(
+    &with_parents,
+    "Should fail with create_parent_dirs when a file already exists".into(),
+  );
+}
+
+#[cfg(unix)]
+#[test]
+fn create_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
+  use std::fs as std_fs;
+  use std::process::Command;
+  use std::time::{SystemTime, UNIX_EPOCH};
+
+  let nanos = SystemTime::now()
+    .duration_since(UNIX_EPOCH)
+    .unwrap()
+    .as_nanos();
+  let tmp = env::temp_dir().join(format!(
+    "dotfiles_create_idem_{}_{}",
+    std::process::id(),
+    nanos
+  ));
+  std_fs::create_dir_all(&tmp).unwrap();
+
+  let fs = FakeFileSystem::new();
+  let plain = FakeCreateAction::new(
+    fs.clone(),
+    false,
+    String::from("plain_dir"),
+    false,
+    tmp.clone(),
+  );
+  let nested = FakeCreateAction::new(fs, false, String::from("nested/sub dir"), true, tmp.clone());
+
+  let mut lines = vec!["#!/bin/zsh".to_owned(), "set -eu".to_owned()];
+  lines.extend(plain.generate_script()?);
+  lines.extend(nested.generate_script()?);
+  let script = lines.join("\n");
+
+  for run in 1..=2 {
+    let out = Command::new("zsh")
+      .arg("-c")
+      .arg(&script)
+      .current_dir(&tmp)
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "create script failed on run {run}: {}",
+      String::from_utf8_lossy(&out.stderr)
+    );
+  }
+  assert!(tmp.join("plain_dir").is_dir());
+  assert!(tmp.join("nested/sub dir").is_dir());
+
+  std_fs::remove_dir_all(&tmp).unwrap();
+  Ok(())
+}

@@ -29,7 +29,7 @@ use dotfiles_core::path::process_home_dir_in_path;
 use getset::CopyGetters;
 use log::{debug, info};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use subprocess::Exec;
 
 /// [OhMyZshInstallAction] sets up ohmyzsh.
@@ -47,7 +47,26 @@ impl OhMyZshInstallAction {
   }
   /// Returns true if it can find a zsh command
   pub fn check_zsh_is_installed(&self) -> bool {
-    Command::new("which").arg("zsh").status().unwrap().success()
+    Command::new("which")
+      .arg("zsh")
+      .stdout(Stdio::null())
+      .stderr(Stdio::null())
+      .status()
+      .is_ok_and(|s| s.success())
+  }
+  /// Returns true if `$SHELL` already points to the resolved `zsh` executable.
+  fn is_zsh_default_shell(&self) -> bool {
+    let Ok(current_shell) = std::env::var("SHELL") else {
+      return false;
+    };
+    let Ok(output) = Command::new("which").arg("zsh").output() else {
+      return false;
+    };
+    if !output.status.success() {
+      return false;
+    }
+    let zsh_path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    !zsh_path.is_empty() && current_shell == zsh_path
   }
   /// Returns true if the `$ZSH` environment var is non-empty or `~/.oh-my-zsh` exists
   pub fn check_oh_my_zsh_is_installed(&self) -> bool {
@@ -65,7 +84,7 @@ impl Action for OhMyZshInstallAction {
     if !self.check_zsh_is_installed() {
       info!("zsh is not installed, installing zsh");
       #[cfg(target_os = "linux")]
-      let cmd = Exec::shell("sudo apt install zsh");
+      let cmd = Exec::shell("sudo apt install -y zsh");
       #[cfg(target_os = "macos")]
       let cmd = Exec::shell("brew install zsh");
       execute_commands(
@@ -77,10 +96,12 @@ impl Action for OhMyZshInstallAction {
 
     if self.skip_chsh {
       debug!("Skipping chsh (--skip-chsh enabled)");
+    } else if self.is_zsh_default_shell() {
+      debug!("Default shell is already zsh, skipping chsh");
     } else {
       info!("Setting zsh as default shell with chsh");
       execute_commands(
-        vec![Exec::shell("chsh -s $(which zsh)")],
+        vec![Exec::shell("chsh -s \"$(command -v zsh)\"")],
         "Couldn't run chsh to set the shell to zsh",
         "Unexpected error while running chsh to set the shell to zsh",
       )?;
@@ -110,7 +131,9 @@ impl Action for OhMyZshInstallAction {
     lines.push("    brew install zsh".to_owned());
     lines.push("  fi".to_owned());
     if !self.skip_chsh {
-      lines.push("  chsh -s \"$(command -v zsh)\"".to_owned());
+      lines.push("  if [ \"${SHELL:-}\" != \"$(command -v zsh)\" ]; then".to_owned());
+      lines.push("    chsh -s \"$(command -v zsh)\"".to_owned());
+      lines.push("  fi".to_owned());
     }
     lines.push(
       "  sh -c \"$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\""
@@ -216,6 +239,31 @@ mod tests {
     assert_eq!(script.len(), 1);
     assert!(
       script[0].starts_with("if [ -z \"${ZSH:-}\" ] && [ ! -d \"$HOME/.oh-my-zsh\" ]; then\n")
+    );
+    assert!(!script[0].contains("chsh"));
+
+    let with_chsh = OhMyZshInstallAction::new(false);
+    let chsh_script = with_chsh.generate_script().unwrap();
+    assert_eq!(chsh_script.len(), 1);
+    assert!(
+      chsh_script[0].contains("if [ \"${SHELL:-}\" != \"$(command -v zsh)\" ]; then\n    chsh -s \"$(command -v zsh)\"\n  fi")
+    );
+
+    // Running generated script when ~/.oh-my-zsh already exists is a no-op in zsh
+    let _lock = ENV_LOCK.lock().unwrap();
+    let guard = EnvGuard::new("dotfiles_omz_script_idem");
+    fs::create_dir_all(guard.temp_dir.join(".oh-my-zsh")).unwrap();
+    let out = std::process::Command::new("zsh")
+      .arg("-c")
+      .arg(format!("#!/bin/zsh\nset -eu\n{}\n", chsh_script[0]))
+      .env("HOME", &guard.temp_dir)
+      .env_remove("ZSH")
+      .output()
+      .unwrap();
+    assert!(
+      out.status.success(),
+      "omz script failed when already installed: {}",
+      String::from_utf8_lossy(&out.stderr)
     );
   }
 }
