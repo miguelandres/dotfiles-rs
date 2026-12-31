@@ -19,6 +19,18 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+#![warn(missing_docs)]
+#![deny(rustdoc::broken_intra_doc_links)]
+
+//! Configuration loading, CLI flag parsing, and step execution for `dotfiles-rs`.
+//!
+//! Modules in this crate:
+//!
+//! - [`context`]: Configuration file contexts, default inheritance, and shell script generation.
+//! - [`flags`]: Command-line argument definitions and log-level configuration.
+//! - [`process`]: Top-level dispatcher that runs parsed CLI commands.
+//! - [`step`]: Typed defaults and executable configuration steps.
+
 pub mod context;
 pub mod flags;
 pub mod process;

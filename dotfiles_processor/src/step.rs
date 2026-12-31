@@ -19,6 +19,8 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+//! Configuration step parsing, execution, and typed action defaults.
+
 use std::path::{Path, PathBuf};
 
 use dotfiles_actions::apt::{AptAction, AptDefaults};
@@ -82,12 +84,18 @@ impl ContextDefaults {
 
 /// A parsed step in a dotfiles configuration file.
 pub enum Step {
+  /// Installs packages via `apt`.
   Apt(AptAction),
+  /// Installs taps, formulae, casks, or Mac App Store apps via Homebrew.
   Brew(BrewAction),
+  /// Creates a directory.
   Create(NativeCreateAction),
+  /// Executes a shell command.
   Exec(ExecAction),
+  /// Creates a symbolic link.
   #[cfg(unix)]
   Link(NativeLinkAction),
+  /// Applies a nested configuration file.
   Subconfig(Context),
 }
 
