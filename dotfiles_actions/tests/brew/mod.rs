@@ -20,7 +20,6 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #![cfg(test)]
-use std::path::PathBuf;
 
 #[cfg(unix)]
 use crate::utils::FakeBrewEnv;
@@ -36,11 +35,7 @@ fn brew_action_force_casks_parsed() -> Result<(), DotfilesError> {
     .unwrap()
     .pop()
     .unwrap();
-  let mut actions = dotfiles_actions::brew::parse_action_list(
-    &default_settings,
-    &yaml,
-    &PathBuf::from("/home/user"),
-  )?;
+  let mut actions = dotfiles_actions::brew::parse_action_list(&default_settings, &yaml)?;
   let action = actions.pop().unwrap();
   assert!(!action.adopt_casks());
   assert!(action.force_casks());
@@ -61,11 +56,7 @@ fn brew_action_adopt_casks_parsed() -> Result<(), DotfilesError> {
     .unwrap()
     .pop()
     .unwrap();
-  let mut actions = dotfiles_actions::brew::parse_action_list(
-    &default_settings,
-    &yaml,
-    &PathBuf::from("/home/user"),
-  )?;
+  let mut actions = dotfiles_actions::brew::parse_action_list(&default_settings, &yaml)?;
   let action = actions.pop().unwrap();
   assert!(action.adopt_casks());
   assert!(!action.force_casks());
@@ -86,11 +77,7 @@ fn brew_action_with_mas_parsed() -> Result<(), DotfilesError> {
     .unwrap()
     .pop()
     .unwrap();
-  let mut actions = dotfiles_actions::brew::parse_action_list(
-    &default_settings,
-    &yaml,
-    &PathBuf::from("/home/user"),
-  )?;
+  let mut actions = dotfiles_actions::brew::parse_action_list(&default_settings, &yaml)?;
   let action = actions.pop().unwrap();
   assert!(action.force_casks());
   assert!(!action.auto_trust_taps());
@@ -117,11 +104,7 @@ fn brew_action_auto_trust_taps_parsed() -> Result<(), DotfilesError> {
     .unwrap()
     .pop()
     .unwrap();
-  let mut actions = dotfiles_actions::brew::parse_action_list(
-    &default_settings,
-    &yaml,
-    &PathBuf::from("/home/user"),
-  )?;
+  let mut actions = dotfiles_actions::brew::parse_action_list(&default_settings, &yaml)?;
   let action = actions.pop().unwrap();
   assert!(!action.adopt_casks());
   assert!(!action.force_casks());
@@ -140,12 +123,8 @@ fn brew_action_rejects_unknown_keys() {
   use strict_yaml_rust::StrictYamlLoader;
 
   let docs = StrictYamlLoader::load_from_str("formulae:\n  - fzf\n").unwrap();
-  let err = dotfiles_actions::brew::parse_action_list(
-    &BrewDefaults::default(),
-    &docs[0],
-    &PathBuf::from("/home/user"),
-  )
-  .unwrap_err();
+  let err =
+    dotfiles_actions::brew::parse_action_list(&BrewDefaults::default(), &docs[0]).unwrap_err();
   assert!(err.is_inconsistent_config(), "unexpected error: {err}");
   assert!(err.message().contains("formulae"));
 }
@@ -158,12 +137,8 @@ fn brew_action_rejects_mutually_exclusive_cask_options() {
   let docs =
     StrictYamlLoader::load_from_str("force_casks: true\nadopt_casks: true\ncask:\n  - firefox\n")
       .unwrap();
-  let err = dotfiles_actions::brew::parse_action_list(
-    &BrewDefaults::default(),
-    &docs[0],
-    &PathBuf::from("/home/user"),
-  )
-  .unwrap_err();
+  let err =
+    dotfiles_actions::brew::parse_action_list(&BrewDefaults::default(), &docs[0]).unwrap_err();
   assert!(err.is_inconsistent_config(), "unexpected error: {err}");
 
   // One inherited from defaults, the other enabled on the step
@@ -172,12 +147,8 @@ fn brew_action_rejects_mutually_exclusive_cask_options() {
     ..Default::default()
   };
   let step_adopt = StrictYamlLoader::load_from_str("adopt_casks: true\n").unwrap();
-  let inherited_err = dotfiles_actions::brew::parse_action_list(
-    &force_defaults,
-    &step_adopt[0],
-    &PathBuf::from("/home/user"),
-  )
-  .unwrap_err();
+  let inherited_err =
+    dotfiles_actions::brew::parse_action_list(&force_defaults, &step_adopt[0]).unwrap_err();
   assert!(
     inherited_err.is_inconsistent_config(),
     "unexpected error: {inherited_err}"
@@ -186,12 +157,8 @@ fn brew_action_rejects_mutually_exclusive_cask_options() {
   // Explicitly disabling inherited force_casks while enabling adopt_casks succeeds
   let override_docs =
     StrictYamlLoader::load_from_str("adopt_casks: true\nforce_casks: false\n").unwrap();
-  let mut actions = dotfiles_actions::brew::parse_action_list(
-    &force_defaults,
-    &override_docs[0],
-    &PathBuf::from("/home/user"),
-  )
-  .unwrap();
+  let mut actions =
+    dotfiles_actions::brew::parse_action_list(&force_defaults, &override_docs[0]).unwrap();
   let action = actions.pop().unwrap();
   assert!(action.adopt_casks());
   assert!(!action.force_casks());
@@ -240,11 +207,7 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
     .unwrap()
     .pop()
     .unwrap();
-  let mut actions = dotfiles_actions::brew::parse_action_list(
-    &default_settings,
-    &yaml,
-    &PathBuf::from("/home/user"),
-  )?;
+  let mut actions = dotfiles_actions::brew::parse_action_list(&default_settings, &yaml)?;
   let action = actions.pop().unwrap();
   assert_eq!(
     action.generate_script()?,
@@ -296,11 +259,7 @@ fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), Dotfile
     .unwrap()
     .pop()
     .unwrap();
-  let mut actions = dotfiles_actions::brew::parse_action_list(
-    &default_settings,
-    &yaml,
-    &PathBuf::from("/home/user"),
-  )?;
+  let mut actions = dotfiles_actions::brew::parse_action_list(&default_settings, &yaml)?;
   let action = actions.pop().unwrap();
   assert_eq!(
     action.generate_script()?,

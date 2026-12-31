@@ -35,7 +35,6 @@ use log::debug;
 use log::trace;
 #[cfg(target_os = "linux")]
 use std::collections::HashSet;
-use std::path::Path;
 #[cfg(target_os = "linux")]
 use std::process::Command;
 use strict_yaml_rust::StrictYaml;
@@ -194,7 +193,6 @@ impl Action for AptAction {
 pub fn parse_action_list(
   defaults: &AptDefaults,
   yaml: &StrictYaml,
-  _current_dir: &Path,
 ) -> Result<Vec<AptAction>, DotfilesError> {
   let mut reader = YamlHashReader::new(yaml)?;
   let skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, defaults.skip_in_ci)?;

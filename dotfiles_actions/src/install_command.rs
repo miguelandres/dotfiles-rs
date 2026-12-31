@@ -40,7 +40,6 @@ pub struct InstallCommand {
   #[getset(get_copy = "pub")]
   action_name: &'static str,
   /// The human-readable description used in logs and error messages.
-  #[getset(get_copy = "pub")]
   action_description: &'static str,
   /// Formatted labels of the items being installed.
   #[getset(get = "pub")]

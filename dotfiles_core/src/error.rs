@@ -30,17 +30,6 @@ use std::process::ExitStatus;
 use strict_yaml_rust::ScanError;
 use strict_yaml_rust::StrictYaml;
 
-/// Executes the `process_function` on each of the items in the `iterable`, and then returns
-/// `Ok(())`. It stops execution if any of the process functions returns an Error, and returns said
-/// error.
-pub fn process_until_first_err<I, F, E>(iterable: I, process_function: F) -> Result<(), E>
-where
-  I: IntoIterator,
-  F: FnMut(I::Item) -> Result<(), E>,
-{
-  iterable.into_iter().try_for_each(process_function)
-}
-
 /// Executes the `process_function` on each of the items in the `iterable`, and folds them using the
 /// `fold_function`. Returns the processed and folded items if all the processing and folding was
 /// successful, otherwise returns the first error found.

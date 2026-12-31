@@ -27,7 +27,7 @@ use std::{
 };
 
 use dotfiles_core::{
-  error::{DotfilesError, ErrorType, process_until_first_err},
+  error::{DotfilesError, ErrorType},
   path::{convert_path_to_absolute, normalize_path, relative_path},
   shell::{
     ci_check_shell_function, resolve_symlink_target_shell_function, shell_cd_command, shell_escape,
@@ -331,7 +331,7 @@ impl Context {
   /// Runs all steps in this context.
   pub fn run(&self) -> Result<(), DotfilesError> {
     info!("Applying configuration {}", self.file.display());
-    process_until_first_err(&self.steps, |step| step.execute())
+    self.steps.iter().try_for_each(Step::execute)
   }
 
   pub(crate) fn needs_ci_helper(&self) -> bool {

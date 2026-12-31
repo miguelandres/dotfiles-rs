@@ -20,7 +20,6 @@
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #![cfg(test)]
-use std::path::PathBuf;
 
 #[cfg(unix)]
 use crate::utils::FakeAptEnv;
@@ -36,11 +35,7 @@ fn apt_action_parsed() -> Result<(), DotfilesError> {
     .unwrap()
     .pop()
     .unwrap();
-  let mut actions = dotfiles_actions::apt::parse_action_list(
-    &default_settings,
-    &yaml,
-    &PathBuf::from("/home/user"),
-  )?;
+  let mut actions = dotfiles_actions::apt::parse_action_list(&default_settings, &yaml)?;
   let action = actions.pop().unwrap();
   assert_eq!(action.packages().to_owned(), Vec::from(["fzf", "zsh",]));
   Ok(())
@@ -146,12 +141,8 @@ fn apt_action_rejects_unknown_keys() {
   use strict_yaml_rust::StrictYamlLoader;
 
   let docs = StrictYamlLoader::load_from_str("packages:\n  - fzf\n").unwrap();
-  let err = dotfiles_actions::apt::parse_action_list(
-    &AptDefaults::default(),
-    &docs[0],
-    &PathBuf::from("/home/user"),
-  )
-  .unwrap_err();
+  let err =
+    dotfiles_actions::apt::parse_action_list(&AptDefaults::default(), &docs[0]).unwrap_err();
   assert!(err.is_inconsistent_config(), "unexpected error: {err}");
   assert!(err.message().contains("packages"));
 }

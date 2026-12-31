@@ -67,25 +67,14 @@ not_scalar:
 ",
   )
   .unwrap();
-  let hash = &docs[0];
+  let mut reader = YamlHashReader::new(&docs[0])?;
 
-  assert_eq!(
-    get_optional_boolean_from_yaml_hash("valid", hash)?,
-    Some(true)
-  );
-  assert_eq!(get_optional_boolean_from_yaml_hash("missing", hash)?, None);
+  assert_eq!(reader.optional_bool("valid")?, Some(true));
+  assert_eq!(reader.optional_bool("missing")?, None);
+  assert!(reader.optional_bool("invalid").unwrap_err().is_wrong_yaml());
   assert!(
-    get_optional_boolean_from_yaml_hash("invalid", hash)
-      .unwrap_err()
-      .is_wrong_yaml()
-  );
-  assert!(
-    get_optional_boolean_from_yaml_hash("not_scalar", hash)
-      .unwrap_err()
-      .is_wrong_yaml()
-  );
-  assert!(
-    get_optional_boolean_from_yaml_hash("valid", &StrictYaml::String("x".into()))
+    reader
+      .optional_bool("not_scalar")
       .unwrap_err()
       .is_wrong_yaml()
   );
@@ -103,15 +92,13 @@ not_scalar:
 ",
   )
   .unwrap();
-  let hash = &docs[0];
+  let mut reader = YamlHashReader::new(&docs[0])?;
 
-  assert_eq!(
-    get_optional_string_from_yaml_hash("valid", hash)?,
-    Some("hello".to_owned())
-  );
-  assert_eq!(get_optional_string_from_yaml_hash("missing", hash)?, None);
+  assert_eq!(reader.optional_string("valid")?, Some("hello".to_owned()));
+  assert_eq!(reader.optional_string("missing")?, None);
   assert!(
-    get_optional_string_from_yaml_hash("not_scalar", hash)
+    reader
+      .optional_string("not_scalar")
       .unwrap_err()
       .is_wrong_yaml()
   );

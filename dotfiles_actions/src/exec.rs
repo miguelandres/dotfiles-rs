@@ -68,7 +68,6 @@ pub struct ExecAction {
   #[getset(get = "pub")]
   command: String,
   /// Working directory from which the command is executed.
-  #[getset(get = "pub")]
   current_dir: PathBuf,
   /// Description for the command to run.
   #[getset(get = "pub")]

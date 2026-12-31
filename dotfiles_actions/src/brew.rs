@@ -34,7 +34,6 @@ use log::trace;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::collections::HashSet;
 use std::fmt::Display;
-use std::path::Path;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::process::Command;
 use strict_yaml_rust::StrictYaml;
@@ -563,7 +562,6 @@ impl Action for BrewAction {
 pub fn parse_action_list(
   defaults: &BrewDefaults,
   yaml: &StrictYaml,
-  _current_dir: &Path,
 ) -> Result<Vec<BrewAction>, DotfilesError> {
   let mut reader = YamlHashReader::new(yaml)?;
   let mut options = *defaults;

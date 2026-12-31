@@ -89,7 +89,6 @@ pub struct CreateAction<F: FileSystem> {
   create_parent_dirs: bool,
   /// Current directory that will be used to determine relative file locations if necessary. It
   /// must match the parent directory of the configuration file that declared this action.
-  #[getset(get = "pub")]
   current_dir: PathBuf,
 }
 

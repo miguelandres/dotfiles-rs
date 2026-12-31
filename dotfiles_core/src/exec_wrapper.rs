@@ -25,7 +25,7 @@ use log::trace;
 use std::io::Result as IoResult;
 use std::process::{Command, ExitStatus};
 
-use crate::error::{DotfilesError, execution_error, process_until_first_err};
+use crate::error::{DotfilesError, execution_error};
 
 /// Executes the `cmd` and waits for it to finish.
 ///
@@ -39,7 +39,7 @@ pub fn execute_commands(
   io_error_message: &str,
   error_while_running_message: &str,
 ) -> Result<(), DotfilesError> {
-  process_until_first_err(cmds, |mut cmd| {
+  cmds.into_iter().try_for_each(|mut cmd| {
     trace!("Spawning command: {cmd:?}");
     handle_exec_error(cmd.status(), io_error_message, error_while_running_message)
   })

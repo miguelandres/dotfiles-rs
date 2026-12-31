@@ -111,7 +111,7 @@ impl<'a> YamlHashReader<'a> {
   pub fn optional_string_array(&mut self, key: &str) -> Result<Vec<String>, DotfilesError> {
     Ok(
       self
-        .optional_value(key, parse_as_string_array)?
+        .optional_value(key, |yaml| map_yaml_array(yaml, parse_as_string))?
         .unwrap_or_default(),
     )
   }
@@ -157,40 +157,6 @@ where
   }
 }
 
-/// Gets the value for `key` in a YAML hash and passes it to `process`.
-///
-/// # Errors
-///
-/// * Any error returned by `process`.
-/// * [`ErrorType::UnexpectedYamlTypeError`] if `yaml_hash` is not a hash.
-/// * [`ErrorType::IncompleteConfigurationError`] if `key` is not present in the hash.
-pub fn process_value_from_yaml_hash<T, F>(
-  key: &str,
-  yaml_hash: &StrictYaml,
-  mut process: F,
-) -> Result<T, DotfilesError>
-where
-  F: FnMut(&StrictYaml) -> Result<T, DotfilesError>,
-{
-  if let StrictYaml::Hash(inner_hash) = yaml_hash {
-    match inner_hash.get(&StrictYaml::String(key.into())) {
-      Some(yaml) => process(yaml),
-      None => Err(DotfilesError::from(
-        format!("Hash does not contain key {key}"),
-        ErrorType::IncompleteConfigurationError {
-          missing_field: key.into(),
-        },
-      )),
-    }
-  } else {
-    Err(DotfilesError::from_wrong_yaml(
-      "process_value_from_yaml_hash expects a hash, but got something else".into(),
-      yaml_hash.to_owned(),
-      StrictYaml::Hash(Default::default()),
-    ))
-  }
-}
-
 /// Applies `process` to every element of a YAML array, returning the first error encountered.
 ///
 /// # Errors
@@ -210,88 +176,6 @@ where
       StrictYaml::Array(vec![]),
     ))
   }
-}
-
-/// Gets a required boolean setting from a YAML hash.
-///
-/// # Errors
-/// * [`ErrorType::UnexpectedYamlTypeError`] if `yaml` is not a hash or the value is not a boolean.
-/// * [`ErrorType::IncompleteConfigurationError`] if `name` is missing.
-pub fn get_boolean_from_yaml_hash(name: &str, yaml: &StrictYaml) -> Result<bool, DotfilesError> {
-  process_value_from_yaml_hash(name, yaml, parse_as_boolean)
-}
-
-/// Gets an optional boolean setting from a YAML hash.
-///
-/// Returns `Ok(None)` only when `name` is absent from the hash. Type errors (such as a non-boolean
-/// value or a non-hash `yaml`) are propagated as `Err`.
-pub fn get_optional_boolean_from_yaml_hash(
-  name: &str,
-  yaml: &StrictYaml,
-) -> Result<Option<bool>, DotfilesError> {
-  match get_boolean_from_yaml_hash(name, yaml) {
-    Ok(value) => Ok(Some(value)),
-    Err(err) if err.is_missing_config(name) => Ok(None),
-    Err(err) => Err(err),
-  }
-}
-
-/// Gets a required string setting from a YAML hash.
-///
-/// # Errors
-/// * [`ErrorType::UnexpectedYamlTypeError`] if `yaml` is not a hash or the value is not a string.
-/// * [`ErrorType::IncompleteConfigurationError`] if `name` is missing.
-pub fn get_string_from_yaml_hash(name: &str, yaml: &StrictYaml) -> Result<String, DotfilesError> {
-  process_value_from_yaml_hash(name, yaml, parse_as_string)
-}
-
-/// Gets an optional string setting from a YAML hash.
-///
-/// Returns `Ok(None)` only when `name` is absent from the hash. Type errors (such as a non-string
-/// value or a non-hash `yaml`) are propagated as `Err`.
-pub fn get_optional_string_from_yaml_hash(
-  name: &str,
-  yaml: &StrictYaml,
-) -> Result<Option<String>, DotfilesError> {
-  match get_string_from_yaml_hash(name, yaml) {
-    Ok(value) => Ok(Some(value)),
-    Err(err) if err.is_missing_config(name) => Ok(None),
-    Err(err) => Err(err),
-  }
-}
-
-/// Gets a required string array setting from a YAML hash.
-///
-/// # Errors
-/// * [`ErrorType::UnexpectedYamlTypeError`] if `yaml` is not a hash, the value is not an array, or
-///   any element is not a string.
-/// * [`ErrorType::IncompleteConfigurationError`] if `name` is missing.
-pub fn get_string_array_from_yaml_hash(
-  name: &str,
-  yaml: &StrictYaml,
-) -> Result<Vec<String>, DotfilesError> {
-  process_value_from_yaml_hash(name, yaml, parse_as_string_array)
-}
-
-/// Gets an optional string array setting from a YAML hash, returning an empty `Vec` if missing.
-///
-/// # Errors
-/// * [`ErrorType::UnexpectedYamlTypeError`] if `yaml` is not a hash, the value is not an array, or
-///   any element is not a string.
-pub fn get_optional_string_array_from_yaml_hash(
-  name: &str,
-  yaml: &StrictYaml,
-) -> Result<Vec<String>, DotfilesError> {
-  match get_string_array_from_yaml_hash(name, yaml) {
-    Ok(values) => Ok(values),
-    Err(err) if err.is_missing_config(name) => Ok(vec![]),
-    Err(err) => Err(err),
-  }
-}
-
-/// Parses a `StrictYaml::Array` of strings into a `Vec<String>`.
-pub fn parse_as_string_array(yaml: &StrictYaml) -> Result<Vec<String>, DotfilesError> {
-  map_yaml_array(yaml, parse_as_string)
 }
 
 /// Parses a `StrictYaml` scalar as a `String`.

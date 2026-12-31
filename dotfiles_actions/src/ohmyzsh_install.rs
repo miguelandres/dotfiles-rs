@@ -25,16 +25,13 @@ use dotfiles_core::action::Action;
 use dotfiles_core::error::DotfilesError;
 use dotfiles_core::exec_wrapper::execute_commands;
 use dotfiles_core::path::{find_executable_in_path, process_home_dir_in_path};
-use getset::CopyGetters;
 use log::{debug, info};
 use std::path::Path;
 use std::process::Command;
 
 /// [OhMyZshInstallAction] sets up ohmyzsh.
-#[derive(CopyGetters)]
 pub struct OhMyZshInstallAction {
   /// Skips running `chsh` to set `zsh` as the default shell.
-  #[getset(get_copy = "pub")]
   skip_chsh: bool,
 }
 

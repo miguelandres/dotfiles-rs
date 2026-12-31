@@ -191,9 +191,9 @@ impl Step {
     })?;
 
     match action_type {
-      "apt" => dotfiles_actions::apt::parse_action_list(&defaults.apt, steps_yaml, current_dir)
+      "apt" => dotfiles_actions::apt::parse_action_list(&defaults.apt, steps_yaml)
         .map(|list| list.into_iter().map(Step::Apt).collect()),
-      "brew" => dotfiles_actions::brew::parse_action_list(&defaults.brew, steps_yaml, current_dir)
+      "brew" => dotfiles_actions::brew::parse_action_list(&defaults.brew, steps_yaml)
         .map(|list| list.into_iter().map(Step::Brew).collect()),
       "create" => map_yaml_array(steps_yaml, |yaml_item| {
         dotfiles_actions::create::parse_action::<OsFileSystem>(
