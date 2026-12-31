@@ -162,13 +162,28 @@ fn exec_action_generates_script() -> Result<(), DotfilesError> {
 
 #[cfg(unix)]
 #[test]
-fn exec_handles_special_chars_in_current_dir_and_signal_termination() {
+fn exec_runs_in_zsh_with_current_dir_and_handles_signal_termination() {
   let temp_dir = TempDir::new("dotfiles_exec_special");
   let tricky_dir = temp_dir.path().join("dir with spaces and $HOME 'quotes'");
   std::fs::create_dir_all(&tricky_dir).unwrap();
 
-  let ok_action = ExecAction::new(false, "true".into(), None, false, &tricky_dir);
-  assert!(ok_action.execute().is_ok());
+  // Verify execution runs under zsh (not /bin/sh) inside `current_dir`
+  let zsh_action = ExecAction::new(
+    false,
+    r#"arr=(first second) && [[ -n "$ZSH_VERSION" && "${arr[2]}" == "second" ]] && touch zsh_ran"#
+      .into(),
+    None,
+    false,
+    &tricky_dir,
+  );
+  assert!(zsh_action.execute().is_ok());
+  assert!(tricky_dir.join("zsh_ran").is_file());
+
+  // Verify nonexistent current_dir fails cleanly even when command contains `;` or `||`
+  let missing_dir = temp_dir.path().join("does_not_exist");
+  let missing_dir_action =
+    ExecAction::new(false, "false || true".into(), None, false, &missing_dir);
+  assert!(missing_dir_action.execute().is_err());
 
   let killed_action = ExecAction::new(false, "kill -9 $$".into(), None, false, Path::new("/"));
   assert!(killed_action.execute().is_err());

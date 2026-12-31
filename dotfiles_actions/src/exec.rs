@@ -19,13 +19,13 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-//! This module contains the [ExecAction] that executes a command in the shell
+//! This module contains the [ExecAction] that executes a command in `zsh`
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use dotfiles_core::action::SKIP_IN_CI_SETTING;
 use dotfiles_core::error::{DotfilesError, ErrorType, execution_error};
-use dotfiles_core::shell::{shell_cd_command, shell_escape};
+use dotfiles_core::shell::shell_escape;
 use dotfiles_core::{Action, yaml_util};
 use getset::{CopyGetters, Getters};
 use log::{debug, info, trace};
@@ -68,17 +68,17 @@ impl ExecDefaults {
   }
 }
 
-/// [ExecAction] executes a command in the shell.
+/// [ExecAction] executes a command in `zsh`.
 #[derive(Eq, PartialEq, Debug, Getters, CopyGetters)]
 pub struct ExecAction {
   /// Skips this action if it is running in a CI environment.
   skip_in_ci: bool,
-  /// Command to run (prefixed with `cd "<current_dir>" && ` for direct execution)
+  /// Command to run in `zsh`.
   #[getset(get = "pub")]
   command: String,
-  /// Raw command as written in configuration, without the `cd` prefix
+  /// Working directory from which the command is executed.
   #[getset(get = "pub")]
-  raw_command: String,
+  current_dir: PathBuf,
   /// Description for the command to run.
   #[getset(get = "pub")]
   description: Option<String>,
@@ -96,15 +96,10 @@ impl ExecAction {
     echo: bool,
     current_dir: &Path,
   ) -> Self {
-    let full_command = format!(
-      "{} && {}",
-      shell_cd_command(&current_dir.to_string_lossy()),
-      command
-    );
     let action = ExecAction {
       skip_in_ci,
-      command: full_command,
-      raw_command: command,
+      command,
+      current_dir: current_dir.to_owned(),
       description,
       echo,
     };
@@ -119,36 +114,45 @@ impl Action for ExecAction {
       info!("{description}");
     }
     if self.echo {
-      info!("Running command: {}", self.raw_command);
-      debug!("Full shell command: {}", self.command);
+      info!("Running command: {}", self.command);
+      debug!("Working directory: {}", self.current_dir.display());
     } else {
-      debug!("Running command: {}", self.command);
+      debug!(
+        "Running command in {}: {}",
+        self.current_dir.display(),
+        self.command
+      );
     }
-    Exec::shell(self.command()).join().map_or_else(
-      |err| {
-        Err(DotfilesError::from(
-          format!(
-            "Couldn't run command `{0}`, failed with error {1}",
-            self.command(),
-            err
-          ),
-          execution_error(Some(err), None),
-        ))
-      },
-      |status| match status.success() {
-        true => Ok(()),
-        false => {
-          let failure_detail = status.code().map_or_else(
-            || format!("{status:?}"),
-            |code| format!("error code {code}"),
-          );
+    Exec::cmd("zsh")
+      .arg("-c")
+      .arg(&self.command)
+      .cwd(&self.current_dir)
+      .join()
+      .map_or_else(
+        |err| {
           Err(DotfilesError::from(
-            format!("Command `{}` failed with {failure_detail}", self.command()),
-            execution_error(None, Some(status)),
+            format!(
+              "Couldn't run command `{}`, failed with error {}",
+              self.command(),
+              err
+            ),
+            execution_error(Some(err), None),
           ))
-        }
-      },
-    )
+        },
+        |status| match status.success() {
+          true => Ok(()),
+          false => {
+            let failure_detail = status.code().map_or_else(
+              || format!("{status:?}"),
+              |code| format!("error code {code}"),
+            );
+            Err(DotfilesError::from(
+              format!("Command `{}` failed with {failure_detail}", self.command()),
+              execution_error(None, Some(status)),
+            ))
+          }
+        },
+      )
   }
 
   fn skip_in_ci(&self) -> bool {
@@ -163,10 +167,10 @@ impl Action for ExecAction {
     if self.echo {
       commands.push(format!(
         "printf 'Running command: %s\\n' {}",
-        shell_escape(&self.raw_command)
+        shell_escape(&self.command)
       ));
     }
-    commands.push(format!("zsh -c {}", shell_escape(&self.raw_command)));
+    commands.push(format!("zsh -c {}", shell_escape(&self.command)));
     Ok(commands)
   }
 }
