@@ -23,7 +23,7 @@
 
 use log::trace;
 use std::io::Result as IoResult;
-use subprocess::{Exec, ExitStatus};
+use std::process::{Command, ExitStatus};
 
 use crate::error::{DotfilesError, execution_error, process_until_first_err};
 
@@ -35,13 +35,13 @@ use crate::error::{DotfilesError, execution_error, process_until_first_err};
 /// If the execution finishes but in an error state, then it uses the
 /// `error_while_running_message` instead.
 pub fn execute_commands(
-  cmds: Vec<Exec>,
+  cmds: Vec<Command>,
   io_error_message: &str,
   error_while_running_message: &str,
 ) -> Result<(), DotfilesError> {
-  process_until_first_err(cmds, |cmd| {
-    trace!("Spawning subprocess: {cmd:?}");
-    handle_exec_error(cmd.join(), io_error_message, error_while_running_message)
+  process_until_first_err(cmds, |mut cmd| {
+    trace!("Spawning command: {cmd:?}");
+    handle_exec_error(cmd.status(), io_error_message, error_while_running_message)
   })
 }
 

@@ -36,7 +36,7 @@ use std::fs::{self, OpenOptions};
 #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
 use std::io::{self, Write};
 use std::path::Path;
-use subprocess::Exec;
+use std::process::Command;
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 const DEFAULT_BREW_BIN: &str = "/opt/homebrew/bin/brew";
@@ -106,10 +106,13 @@ impl Action for HomebrewInstallAction {
   fn execute(&self) -> Result<(), DotfilesError> {
     if !self.check_brew_is_installed() {
       info!("Running Homebrew installation script");
+      let mut cmd = Command::new("sh");
+      cmd.args([
+        "-c",
+        "/bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"",
+      ]);
       let result = execute_commands(
-        vec![Exec::shell(
-          "/bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"",
-        )],
+        vec![cmd],
         "Error running homebrew installer",
         "Couldn't run homebrew installer",
       );

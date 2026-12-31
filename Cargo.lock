@@ -147,7 +147,6 @@ dependencies = [
  "getset",
  "log",
  "strict-yaml-rust",
- "subprocess",
 ]
 
 [[package]]
@@ -158,7 +157,6 @@ dependencies = [
  "home",
  "log",
  "strict-yaml-rust",
- "subprocess",
 ]
 
 [[package]]
@@ -379,16 +377,6 @@ name = "strsim"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
-
-[[package]]
-name = "subprocess"
-version = "1.2.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "357bfac1d7af31600c3d45744ac453a4a25fc0f8b2ebe22db07d147745711cff"
-dependencies = [
- "libc",
- "windows-sys 0.61.2",
-]
 
 [[package]]
 name = "syn"

@@ -24,7 +24,7 @@
 use dotfiles_core::{error::DotfilesError, exec_wrapper::execute_commands, shell::shell_escape};
 use getset::{CopyGetters, Getters};
 use log::{debug, info};
-use subprocess::Exec;
+use std::process::Command;
 
 /// Represents a package-manager command (such as `brew install`, `apt install`, or `mas install`)
 /// that can be executed directly or formatted as a shell command.
@@ -85,10 +85,8 @@ impl InstallCommand {
     };
     info!("{capitalized_description}: {item_list}");
     debug!("Running command: {}", self.to_shell_command());
-    let mut cmd = Exec::cmd(self.program);
-    for arg in &self.args {
-      cmd = cmd.arg(arg);
-    }
+    let mut cmd = Command::new(self.program);
+    cmd.args(&self.args);
     execute_commands(
       vec![cmd],
       &format!("Couldn't {} {}", self.action_name, item_list),

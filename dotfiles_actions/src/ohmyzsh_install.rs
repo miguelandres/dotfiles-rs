@@ -28,7 +28,7 @@ use dotfiles_core::path::{find_executable_in_path, process_home_dir_in_path};
 use getset::CopyGetters;
 use log::{debug, info};
 use std::path::Path;
-use subprocess::Exec;
+use std::process::Command;
 
 /// [OhMyZshInstallAction] sets up ohmyzsh.
 #[derive(CopyGetters)]
@@ -70,9 +70,17 @@ impl Action for OhMyZshInstallAction {
     if !self.check_zsh_is_installed() {
       info!("zsh is not installed, installing zsh");
       #[cfg(target_os = "linux")]
-      let cmd = Exec::shell("sudo apt install -y zsh");
+      let cmd = {
+        let mut cmd = Command::new("sudo");
+        cmd.args(["apt", "install", "-y", "zsh"]);
+        cmd
+      };
       #[cfg(target_os = "macos")]
-      let cmd = Exec::shell("brew install zsh");
+      let cmd = {
+        let mut cmd = Command::new("brew");
+        cmd.args(["install", "zsh"]);
+        cmd
+      };
       execute_commands(
         vec![cmd],
         "Couldn't run zsh installation",
@@ -86,17 +94,22 @@ impl Action for OhMyZshInstallAction {
       debug!("Default shell is already zsh, skipping chsh");
     } else {
       info!("Setting zsh as default shell with chsh");
+      let mut cmd = Command::new("sh");
+      cmd.args(["-c", "chsh -s \"$(command -v zsh)\""]);
       execute_commands(
-        vec![Exec::shell("chsh -s \"$(command -v zsh)\"")],
+        vec![cmd],
         "Couldn't run chsh to set the shell to zsh",
         "Unexpected error while running chsh to set the shell to zsh",
       )?;
     }
     info!("Running Oh My Zsh installation script");
+    let mut cmd = Command::new("sh");
+    cmd.args([
+      "-c",
+      "sh -c \"$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\"",
+    ]);
     execute_commands(
-      vec![Exec::shell(
-        "sh -c \"$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\"",
-      )],
+      vec![cmd],
       "Couldn't install ohmyzsh",
       "Unexpected error while installing ohmyzsh",
     )

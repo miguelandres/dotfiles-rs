@@ -26,9 +26,9 @@ use std::fmt::Formatter;
 use getset::Getters;
 use std::fmt::Display;
 use std::io::Error as IoError;
+use std::process::ExitStatus;
 use strict_yaml_rust::ScanError;
 use strict_yaml_rust::StrictYaml;
-use subprocess::ExitStatus;
 
 /// Executes the `process_function` on each of the items in the `iterable`, and then returns
 /// `Ok(())`. It stops execution if any of the process functions returns an Error, and returns said

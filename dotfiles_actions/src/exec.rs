@@ -22,6 +22,7 @@
 //! This module contains the [ExecAction] that executes a command in `zsh`
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use dotfiles_core::action::SKIP_IN_CI_SETTING;
 use dotfiles_core::error::{DotfilesError, ErrorType, execution_error};
@@ -30,7 +31,6 @@ use dotfiles_core::{Action, yaml_util};
 use getset::{CopyGetters, Getters};
 use log::{debug, info, trace};
 use strict_yaml_rust::StrictYaml;
-use subprocess::Exec;
 
 /// Echo the command to run before running it.
 pub const ECHO_SETTING: &str = "echo";
@@ -123,11 +123,11 @@ impl Action for ExecAction {
         self.command
       );
     }
-    Exec::cmd("zsh")
+    Command::new("zsh")
       .arg("-c")
       .arg(&self.command)
-      .cwd(&self.current_dir)
-      .join()
+      .current_dir(&self.current_dir)
+      .status()
       .map_or_else(
         |err| {
           Err(DotfilesError::from(
