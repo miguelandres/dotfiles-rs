@@ -218,7 +218,7 @@ impl Step {
           .ok_or_else(|| {
             DotfilesError::from_wrong_yaml(
               "Subconfig: Expected a file name".to_owned(),
-              steps_yaml.clone(),
+              file_yaml.clone(),
               StrictYaml::String("".into()),
             )
           })
