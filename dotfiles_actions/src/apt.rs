@@ -144,6 +144,10 @@ impl AptAction {
 }
 
 impl Action for AptAction {
+  fn name(&self) -> &'static str {
+    "apt"
+  }
+
   #[cfg(target_os = "linux")]
   fn execute(&self) -> Result<(), DotfilesError> {
     if self.packages.is_empty() {

@@ -62,6 +62,10 @@ impl OhMyZshInstallAction {
 }
 
 impl Action for OhMyZshInstallAction {
+  fn name(&self) -> &'static str {
+    "install-oh-my-zsh"
+  }
+
   fn execute(&self) -> Result<(), DotfilesError> {
     if self.check_oh_my_zsh_is_installed() {
       info!("Oh My Zsh is already installed, skipping");

@@ -21,7 +21,7 @@
 
 //! This module contains the base trait for all [Action]s.
 
-use log::debug;
+use log::info;
 
 use crate::error::DotfilesError;
 
@@ -45,6 +45,9 @@ pub const CI_ENV_VARS: &[&str] = &[
 
 /// An action to be run by the dotfiles runtime.
 pub trait Action {
+  /// Short human-readable name for this action type (e.g. `"apt"`, `"brew"`, `"link"`).
+  fn name(&self) -> &'static str;
+
   /// Executes the action.
   ///
   /// Returns an error String describing the issue, this string can be used
@@ -85,10 +88,13 @@ pub trait Action {
   /// CI, see [skip_in_ci](Self::skip_in_ci).
   fn check_conditions_and_execute(&self) -> Result<(), DotfilesError> {
     if self.skip_in_ci() && is_running_in_ci() {
-      debug!("Skipping action in CI environment");
+      info!("Skipping {} action in CI environment", self.name());
       Ok(())
     } else {
-      self.execute()
+      self.execute().map_err(|mut err| {
+        err.add_message_prefix(format!("Executing {} action", self.name()));
+        err
+      })
     }
   }
 }

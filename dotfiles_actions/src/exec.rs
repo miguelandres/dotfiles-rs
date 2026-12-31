@@ -100,6 +100,10 @@ impl ExecAction {
 }
 
 impl Action for ExecAction {
+  fn name(&self) -> &'static str {
+    "exec"
+  }
+
   fn execute(&self) -> Result<(), DotfilesError> {
     if let Some(description) = self.description.as_ref() {
       info!("{description}");

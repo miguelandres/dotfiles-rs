@@ -430,6 +430,10 @@ fn mas_install_script(items: &[MacAppStoreItem]) -> String {
 }
 
 impl Action for BrewAction {
+  fn name(&self) -> &'static str {
+    "brew"
+  }
+
   #[cfg(any(target_os = "linux", target_os = "macos"))]
   fn execute(&self) -> Result<(), DotfilesError> {
     #[cfg(not(target_os = "macos"))]

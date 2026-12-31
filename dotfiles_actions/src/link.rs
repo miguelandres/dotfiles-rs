@@ -174,6 +174,10 @@ impl<F: FileSystem + UnixFileSystem> LinkAction<F> {
 }
 
 impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
+  fn name(&self) -> &'static str {
+    "link"
+  }
+
   fn execute(&self) -> Result<(), DotfilesError> {
     fn create_symlink<F: FileSystem + UnixFileSystem>(
       fs: &'_ F,

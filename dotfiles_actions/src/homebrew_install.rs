@@ -103,6 +103,10 @@ impl HomebrewInstallAction {
 }
 
 impl Action for HomebrewInstallAction {
+  fn name(&self) -> &'static str {
+    "install-homebrew"
+  }
+
   fn execute(&self) -> Result<(), DotfilesError> {
     if !self.check_brew_is_installed() {
       info!("Running Homebrew installation script");

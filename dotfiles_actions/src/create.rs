@@ -122,6 +122,10 @@ impl<F: FileSystem> CreateAction<F> {
 }
 
 impl<F: FileSystem> Action for CreateAction<F> {
+  fn name(&self) -> &'static str {
+    "create"
+  }
+
   /// Creates the [`directory`](CreateAction::directory).
   ///
   /// If the directory already exists, this action succeeds without modifying it.
