@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["ci_check_shell_function","resolve_symlink_target_shell_function","shell_cd_command","shell_escape","shell_escape_relative_parent_path","shell_escape_relative_path","shell_escape_runtime_absolute_path"]};
+window.SIDEBAR_ITEMS = {"constant":["MAX_SYMLINK_HOPS"],"fn":["ci_check_shell_function","resolve_symlink_target_shell_function","shell_cd_command","shell_escape","shell_escape_relative_parent_path","shell_escape_relative_path","shell_escape_runtime_absolute_path"]};

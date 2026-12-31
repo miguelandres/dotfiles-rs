@@ -197,9 +197,10 @@
 <a href=#197 id=197 data-nosnippet>197</a>  yaml: <span class="kw-2">&amp;</span>StrictYaml,
 <a href=#198 id=198 data-nosnippet>198</a>  _current_dir: <span class="kw-2">&amp;</span>Path,
 <a href=#199 id=199 data-nosnippet>199</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;AptAction&gt;, DotfilesError&gt; {
-<a href=#200 id=200 data-nosnippet>200</a>  <span class="kw">let </span>skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)<span class="question-mark">?
-<a href=#201 id=201 data-nosnippet>201</a>    </span>.unwrap_or(defaults.skip_in_ci);
-<a href=#202 id=202 data-nosnippet>202</a>  <span class="kw">let </span>packages = yaml_util::get_optional_string_array_from_yaml_hash(PACKAGE_SETTING, yaml)<span class="question-mark">?</span>;
-<a href=#203 id=203 data-nosnippet>203</a>  <span class="prelude-val">Ok</span>(<span class="macro">vec!</span>[AptAction::new(skip_in_ci, packages)])
-<a href=#204 id=204 data-nosnippet>204</a>}
+<a href=#200 id=200 data-nosnippet>200</a>  yaml_util::validate_yaml_hash_keys(<span class="string">"apt"</span>, yaml, <span class="kw-2">&amp;</span>[SKIP_IN_CI_SETTING, PACKAGE_SETTING])<span class="question-mark">?</span>;
+<a href=#201 id=201 data-nosnippet>201</a>  <span class="kw">let </span>skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)<span class="question-mark">?
+<a href=#202 id=202 data-nosnippet>202</a>    </span>.unwrap_or(defaults.skip_in_ci);
+<a href=#203 id=203 data-nosnippet>203</a>  <span class="kw">let </span>packages = yaml_util::get_optional_string_array_from_yaml_hash(PACKAGE_SETTING, yaml)<span class="question-mark">?</span>;
+<a href=#204 id=204 data-nosnippet>204</a>  <span class="prelude-val">Ok</span>(<span class="macro">vec!</span>[AptAction::new(skip_in_ci, packages)])
+<a href=#205 id=205 data-nosnippet>205</a>}
 </code></pre></div></section></main></body></html>

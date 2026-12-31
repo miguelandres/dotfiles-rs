@@ -236,18 +236,23 @@
 <a href=#236 id=236 data-nosnippet>236</a>      current_dir.to_owned(),
 <a href=#237 id=237 data-nosnippet>237</a>    ));
 <a href=#238 id=238 data-nosnippet>238</a>  }
-<a href=#239 id=239 data-nosnippet>239</a>  <span class="kw">let </span>directory = yaml_util::get_string_from_yaml_hash(DIR_SETTING, yaml)<span class="question-mark">?</span>;
-<a href=#240 id=240 data-nosnippet>240</a>  <span class="kw">let </span>skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)<span class="question-mark">?
-<a href=#241 id=241 data-nosnippet>241</a>    </span>.unwrap_or(defaults.skip_in_ci);
-<a href=#242 id=242 data-nosnippet>242</a>  <span class="kw">let </span>create_parent_dirs =
-<a href=#243 id=243 data-nosnippet>243</a>    yaml_util::get_optional_boolean_from_yaml_hash(CREATE_PARENT_DIRS_SETTING, yaml)<span class="question-mark">?
-<a href=#244 id=244 data-nosnippet>244</a>      </span>.unwrap_or(defaults.create_parent_dirs);
-<a href=#245 id=245 data-nosnippet>245</a>  <span class="prelude-val">Ok</span>(CreateAction::new(
-<a href=#246 id=246 data-nosnippet>246</a>    fs,
-<a href=#247 id=247 data-nosnippet>247</a>    skip_in_ci,
-<a href=#248 id=248 data-nosnippet>248</a>    directory,
-<a href=#249 id=249 data-nosnippet>249</a>    create_parent_dirs,
-<a href=#250 id=250 data-nosnippet>250</a>    current_dir.to_owned(),
-<a href=#251 id=251 data-nosnippet>251</a>  ))
-<a href=#252 id=252 data-nosnippet>252</a>}
+<a href=#239 id=239 data-nosnippet>239</a>  yaml_util::validate_yaml_hash_keys(
+<a href=#240 id=240 data-nosnippet>240</a>    <span class="string">"create"</span>,
+<a href=#241 id=241 data-nosnippet>241</a>    yaml,
+<a href=#242 id=242 data-nosnippet>242</a>    <span class="kw-2">&amp;</span>[DIR_SETTING, CREATE_PARENT_DIRS_SETTING, SKIP_IN_CI_SETTING],
+<a href=#243 id=243 data-nosnippet>243</a>  )<span class="question-mark">?</span>;
+<a href=#244 id=244 data-nosnippet>244</a>  <span class="kw">let </span>directory = yaml_util::get_string_from_yaml_hash(DIR_SETTING, yaml)<span class="question-mark">?</span>;
+<a href=#245 id=245 data-nosnippet>245</a>  <span class="kw">let </span>skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)<span class="question-mark">?
+<a href=#246 id=246 data-nosnippet>246</a>    </span>.unwrap_or(defaults.skip_in_ci);
+<a href=#247 id=247 data-nosnippet>247</a>  <span class="kw">let </span>create_parent_dirs =
+<a href=#248 id=248 data-nosnippet>248</a>    yaml_util::get_optional_boolean_from_yaml_hash(CREATE_PARENT_DIRS_SETTING, yaml)<span class="question-mark">?
+<a href=#249 id=249 data-nosnippet>249</a>      </span>.unwrap_or(defaults.create_parent_dirs);
+<a href=#250 id=250 data-nosnippet>250</a>  <span class="prelude-val">Ok</span>(CreateAction::new(
+<a href=#251 id=251 data-nosnippet>251</a>    fs,
+<a href=#252 id=252 data-nosnippet>252</a>    skip_in_ci,
+<a href=#253 id=253 data-nosnippet>253</a>    directory,
+<a href=#254 id=254 data-nosnippet>254</a>    create_parent_dirs,
+<a href=#255 id=255 data-nosnippet>255</a>    current_dir.to_owned(),
+<a href=#256 id=256 data-nosnippet>256</a>  ))
+<a href=#257 id=257 data-nosnippet>257</a>}
 </code></pre></div></section></main></body></html>
