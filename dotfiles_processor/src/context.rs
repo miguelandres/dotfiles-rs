@@ -231,6 +231,15 @@ impl Context {
     let result = {
       let yaml = read_yaml_file(&self.file);
       yaml.and_then(|yaml| {
+        if yaml.len() > 1 {
+          return Err(DotfilesError::from(
+            format!(
+              "Expected a single YAML document, but found {} documents",
+              yaml.len()
+            ),
+            ErrorType::InconsistentConfigurationError,
+          ));
+        }
         if let Some(yaml_first) = yaml.first()
           && let Some(hash) = yaml_first.as_hash()
         {

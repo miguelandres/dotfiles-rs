@@ -198,6 +198,32 @@ fn subconfig_allows_shared_non_cyclic_includes() -> Result<(), DotfilesError> {
   Ok(())
 }
 
+#[test]
+fn context_fails_to_parse_multi_document_yaml() -> Result<(), DotfilesError> {
+  let tmp = tempfile::tempdir().unwrap();
+  let multi_yaml = tmp.path().join("multi.yaml");
+  fs::write(
+    &multi_yaml,
+    "\
+---
+steps:
+  - create:
+      - dir_a
+---
+steps:
+  - create:
+      - dir_b
+",
+  )
+  .unwrap();
+
+  let mut ctx = Context::try_from(multi_yaml.as_path())?;
+  let err = ctx.parse_file().unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected: {err}");
+  assert!(err.message().contains("2 documents"));
+  Ok(())
+}
+
 fn get_test_file(file_name: &str) -> PathBuf {
   let base_dir = env!("CARGO_MANIFEST_DIR");
   let mut file: PathBuf = PathBuf::from_str(base_dir).unwrap();
