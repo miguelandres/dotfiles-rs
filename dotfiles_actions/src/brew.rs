@@ -40,7 +40,7 @@ use std::collections::HashSet;
 use std::fmt::Display;
 use std::path::Path;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-use std::process::{Command, Stdio};
+use std::process::Command;
 use strict_yaml_rust::StrictYaml;
 
 #[derive(Getters, CopyGetters, Eq, PartialEq, Debug, Clone)]
@@ -256,6 +256,32 @@ impl BrewAction {
   }
 }
 
+fn normalize_tap_name(tap: &str) -> String {
+  let lower = tap.to_ascii_lowercase();
+  if let Some((user, repo)) = lower.split_once('/') {
+    let repo = repo.strip_prefix("homebrew-").unwrap_or(repo);
+    format!("{user}/{repo}")
+  } else {
+    lower
+  }
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+fn installed_brew_taps() -> HashSet<String> {
+  let Ok(output) = Command::new("brew").arg("tap").output() else {
+    return HashSet::new();
+  };
+  if !output.status.success() {
+    return HashSet::new();
+  }
+  String::from_utf8_lossy(&output.stdout)
+    .lines()
+    .map(str::trim)
+    .filter(|line| !line.is_empty())
+    .map(normalize_tap_name)
+    .collect()
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn installed_brew_items(kind_flag: &str) -> HashSet<String> {
   let Ok(output) = Command::new("brew")
@@ -276,31 +302,9 @@ fn installed_brew_items(kind_flag: &str) -> HashSet<String> {
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn is_brew_formula_installed(formula: &str, installed: &HashSet<String>) -> bool {
-  let short_name = formula.rsplit('/').next().unwrap_or(formula);
-  if installed.contains(short_name) {
-    return true;
-  }
-  Command::new("brew")
-    .args(["list", "--formula", formula])
-    .stdout(Stdio::null())
-    .stderr(Stdio::null())
-    .status()
-    .is_ok_and(|s| s.success())
-}
-
-#[cfg(target_os = "macos")]
-fn is_brew_cask_installed(cask: &str, installed: &HashSet<String>) -> bool {
-  let short_name = cask.rsplit('/').next().unwrap_or(cask);
-  if installed.contains(short_name) {
-    return true;
-  }
-  Command::new("brew")
-    .args(["list", "--cask", cask])
-    .stdout(Stdio::null())
-    .stderr(Stdio::null())
-    .status()
-    .is_ok_and(|s| s.success())
+fn is_brew_item_installed(item: &str, installed: &HashSet<String>) -> bool {
+  let short_name = item.rsplit('/').next().unwrap_or(item);
+  installed.contains(short_name)
 }
 
 #[cfg(target_os = "macos")]
@@ -317,15 +321,57 @@ fn installed_mas_app_ids() -> Option<HashSet<i64>> {
   Some(ids)
 }
 
+fn brew_taps_script(taps: &[String], auto_trust_taps: bool) -> String {
+  if taps.len() == 1 {
+    let tap = &taps[0];
+    let normalized = shell_escape(&normalize_tap_name(tap));
+    let mut lines = vec![format!(
+      "if ! brew tap 2>/dev/null | grep -qxFi -- {normalized}; then"
+    )];
+    if auto_trust_taps {
+      lines.push(format!(
+        "  printf '%s\\n' {}",
+        shell_escape(&format!("Trusting Homebrew tap: {tap}"))
+      ));
+      lines.push(format!("  {}", brew_trust_command(tap).to_shell_command()));
+    }
+    lines.push(format!(
+      "  printf '%s\\n' {}",
+      shell_escape(&format!("Tapping Homebrew tap: {tap}"))
+    ));
+    lines.push(format!("  {}", brew_tap_command(tap).to_shell_command()));
+    lines.push("fi".to_owned());
+    return lines.join("\n");
+  }
+  let mut lines = vec!["_installed_taps=\"$(brew tap 2>/dev/null || true)\"".to_owned()];
+  for tap in taps {
+    let normalized = shell_escape(&normalize_tap_name(tap));
+    lines.push(format!(
+      "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- {normalized}; then"
+    ));
+    if auto_trust_taps {
+      lines.push(format!(
+        "  printf '%s\\n' {}",
+        shell_escape(&format!("Trusting Homebrew tap: {tap}"))
+      ));
+      lines.push(format!("  {}", brew_trust_command(tap).to_shell_command()));
+    }
+    lines.push(format!(
+      "  printf '%s\\n' {}",
+      shell_escape(&format!("Tapping Homebrew tap: {tap}"))
+    ));
+    lines.push(format!("  {}", brew_tap_command(tap).to_shell_command()));
+    lines.push("fi".to_owned());
+  }
+  lines.join("\n")
+}
+
 fn brew_install_formulae_script(items: &[String]) -> String {
   if items.len() == 1 {
-    let formula = shell_escape(&items[0]);
     let short_name = shell_escape(items[0].rsplit('/').next().unwrap_or(&items[0]));
     let log_msg = shell_escape(&format!("Installing Homebrew formula: {}", items[0]));
     return [
-      format!(
-        "if ! brew list --formula -1 2>/dev/null | grep -qxF -- {short_name} && ! brew list --formula {formula} >/dev/null 2>&1; then"
-      ),
+      format!("if ! brew list --formula -1 2>/dev/null | grep -qxF -- {short_name}; then"),
       format!("  printf '%s\\n' {log_msg}"),
       format!(
         "  {}",
@@ -340,7 +386,7 @@ fn brew_install_formulae_script(items: &[String]) -> String {
     "_installed_formulae=\"$(brew list --formula -1 2>/dev/null || true)\"".to_owned(),
     "_missing_formulae=()".to_owned(),
     format!("for _formula in {}; do", escaped_items.join(" ")),
-    "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || brew list --formula \"$_formula\" >/dev/null 2>&1 || _missing_formulae+=(\"$_formula\")"
+    "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || _missing_formulae+=(\"$_formula\")"
       .to_owned(),
     "done".to_owned(),
     "if [ \"${#_missing_formulae[@]}\" -gt 0 ]; then".to_owned(),
@@ -353,13 +399,10 @@ fn brew_install_formulae_script(items: &[String]) -> String {
 
 fn brew_install_casks_script(items: &[String], force: bool, adopt: bool) -> String {
   if items.len() == 1 {
-    let cask = shell_escape(&items[0]);
     let short_name = shell_escape(items[0].rsplit('/').next().unwrap_or(&items[0]));
     let log_msg = shell_escape(&format!("Installing Homebrew cask: {}", items[0]));
     return [
-      format!(
-        "if ! brew list --cask -1 2>/dev/null | grep -qxF -- {short_name} && ! brew list --cask {cask} >/dev/null 2>&1; then"
-      ),
+      format!("if ! brew list --cask -1 2>/dev/null | grep -qxF -- {short_name}; then"),
       format!("  printf '%s\\n' {log_msg}"),
       format!(
         "  {}",
@@ -382,7 +425,7 @@ fn brew_install_casks_script(items: &[String], force: bool, adopt: bool) -> Stri
     "_installed_casks=\"$(brew list --cask -1 2>/dev/null || true)\"".to_owned(),
     "_missing_casks=()".to_owned(),
     format!("for _cask in {}; do", escaped_items.join(" ")),
-    "  printf '%s\\n' \"$_installed_casks\" | grep -qxF -- \"${_cask##*/}\" || brew list --cask \"$_cask\" >/dev/null 2>&1 || _missing_casks+=(\"$_cask\")"
+    "  printf '%s\\n' \"$_installed_casks\" | grep -qxF -- \"${_cask##*/}\" || _missing_casks+=(\"$_cask\")"
       .to_owned(),
     "done".to_owned(),
     "if [ \"${#_missing_casks[@]}\" -gt 0 ]; then".to_owned(),
@@ -448,18 +491,30 @@ impl Action for BrewAction {
         ));
       }
     }
-    for tap in &self.taps {
-      if self.auto_trust_taps {
-        brew_trust_command(tap).execute()?;
+    if !self.taps.is_empty() {
+      let installed_taps = installed_brew_taps();
+      let missing_taps: Vec<&String> = self
+        .taps
+        .iter()
+        .filter(|tap| !installed_taps.contains(&normalize_tap_name(tap)))
+        .collect();
+      if missing_taps.is_empty() {
+        debug!("All Homebrew taps are already tapped, skipping");
+      } else {
+        for tap in missing_taps {
+          if self.auto_trust_taps {
+            brew_trust_command(tap).execute()?;
+          }
+          brew_tap_command(tap).execute()?;
+        }
       }
-      brew_tap_command(tap).execute()?;
     }
     if !self.formulae.is_empty() {
       let installed_formulae = installed_brew_items("--formula");
       let missing_formulae: Vec<String> = self
         .formulae
         .iter()
-        .filter(|formula| !is_brew_formula_installed(formula, &installed_formulae))
+        .filter(|formula| !is_brew_item_installed(formula, &installed_formulae))
         .cloned()
         .collect();
       if missing_formulae.is_empty() {
@@ -474,7 +529,7 @@ impl Action for BrewAction {
       let missing_casks: Vec<String> = self
         .casks
         .iter()
-        .filter(|cask| !is_brew_cask_installed(cask, &installed_casks))
+        .filter(|cask| !is_brew_item_installed(cask, &installed_casks))
         .cloned()
         .collect();
       if missing_casks.is_empty() {
@@ -518,19 +573,8 @@ impl Action for BrewAction {
 
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
     let mut commands = Vec::new();
-    for tap in &self.taps {
-      if self.auto_trust_taps {
-        commands.push(format!(
-          "printf '%s\\n' {}",
-          shell_escape(&format!("Trusting Homebrew tap: {tap}"))
-        ));
-        commands.push(brew_trust_command(tap).to_shell_command());
-      }
-      commands.push(format!(
-        "printf '%s\\n' {}",
-        shell_escape(&format!("Tapping Homebrew tap: {tap}"))
-      ));
-      commands.push(brew_tap_command(tap).to_shell_command());
+    if !self.taps.is_empty() {
+      commands.push(brew_taps_script(&self.taps, self.auto_trust_taps));
     }
     if !self.formulae.is_empty() {
       commands.push(brew_install_formulae_script(&self.formulae));

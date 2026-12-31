@@ -249,19 +249,27 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
   assert_eq!(
     action.generate_script()?,
     vec![
-      "printf '%s\\n' 'Trusting Homebrew tap: miguelandres/homebrew-tap'",
-      "brew trust miguelandres/homebrew-tap",
-      "printf '%s\\n' 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
-      "brew tap miguelandres/homebrew-tap",
-      "printf '%s\\n' 'Trusting Homebrew tap: spotify/public'",
-      "brew trust spotify/public",
-      "printf '%s\\n' 'Tapping Homebrew tap: spotify/public'",
-      "brew tap spotify/public",
-      &[
+      [
+        "_installed_taps=\"$(brew tap 2>/dev/null || true)\"",
+        "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- miguelandres/tap; then",
+        "  printf '%s\\n' 'Trusting Homebrew tap: miguelandres/homebrew-tap'",
+        "  brew trust miguelandres/homebrew-tap",
+        "  printf '%s\\n' 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
+        "  brew tap miguelandres/homebrew-tap",
+        "fi",
+        "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- spotify/public; then",
+        "  printf '%s\\n' 'Trusting Homebrew tap: spotify/public'",
+        "  brew trust spotify/public",
+        "  printf '%s\\n' 'Tapping Homebrew tap: spotify/public'",
+        "  brew tap spotify/public",
+        "fi",
+      ]
+      .join("\n"),
+      [
         "_installed_formulae=\"$(brew list --formula -1 2>/dev/null || true)\"",
         "_missing_formulae=()",
         "for _formula in fzf zsh; do",
-        "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || brew list --formula \"$_formula\" >/dev/null 2>&1 || _missing_formulae+=(\"$_formula\")",
+        "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || _missing_formulae+=(\"$_formula\")",
         "done",
         "if [ \"${#_missing_formulae[@]}\" -gt 0 ]; then",
         "  printf 'Installing Homebrew formulae: %s\\n' \"${_missing_formulae[*]}\"",
@@ -269,8 +277,8 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
         "fi",
       ]
       .join("\n"),
-      &[
-        "if ! brew list --cask -1 2>/dev/null | grep -qxF -- firefox && ! brew list --cask firefox >/dev/null 2>&1; then",
+      [
+        "if ! brew list --cask -1 2>/dev/null | grep -qxF -- firefox; then",
         "  printf '%s\\n' 'Installing Homebrew cask: firefox'",
         "  brew install --cask firefox",
         "fi",
@@ -297,15 +305,23 @@ fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), Dotfile
   assert_eq!(
     action.generate_script()?,
     vec![
-      "printf '%s\\n' 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
-      "brew tap miguelandres/homebrew-tap",
-      "printf '%s\\n' 'Tapping Homebrew tap: spotify/public'",
-      "brew tap spotify/public",
+      &[
+        "_installed_taps=\"$(brew tap 2>/dev/null || true)\"",
+        "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- miguelandres/tap; then",
+        "  printf '%s\\n' 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
+        "  brew tap miguelandres/homebrew-tap",
+        "fi",
+        "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- spotify/public; then",
+        "  printf '%s\\n' 'Tapping Homebrew tap: spotify/public'",
+        "  brew tap spotify/public",
+        "fi",
+      ]
+      .join("\n"),
       &[
         "_installed_formulae=\"$(brew list --formula -1 2>/dev/null || true)\"",
         "_missing_formulae=()",
         "for _formula in fzf zsh; do",
-        "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || brew list --formula \"$_formula\" >/dev/null 2>&1 || _missing_formulae+=(\"$_formula\")",
+        "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || _missing_formulae+=(\"$_formula\")",
         "done",
         "if [ \"${#_missing_formulae[@]}\" -gt 0 ]; then",
         "  printf 'Installing Homebrew formulae: %s\\n' \"${_missing_formulae[*]}\"",
@@ -314,7 +330,7 @@ fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), Dotfile
       ]
       .join("\n"),
       &[
-        "if ! brew list --cask -1 2>/dev/null | grep -qxF -- firefox && ! brew list --cask firefox >/dev/null 2>&1; then",
+        "if ! brew list --cask -1 2>/dev/null | grep -qxF -- firefox; then",
         "  printf '%s\\n' 'Installing Homebrew cask: firefox'",
         "  brew install --cask --force firefox",
         "fi",
@@ -349,8 +365,8 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     false,
     true,
     false,
-    false,
-    vec!["user/tap".into()],
+    true,
+    vec!["user/homebrew-tap".into()],
     vec!["fzf".into(), "zsh".into()],
     vec!["firefox".into(), "slack".into()],
     vec![
@@ -364,7 +380,7 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   let script = lines.join("\n");
   let path_env = env.path_env();
 
-  // Run 1: installs everything
+  // Run 1: installs everything without any slow per-package list calls
   let run1 = Command::new("zsh")
     .arg("-c")
     .arg(&script)
@@ -377,7 +393,8 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     String::from_utf8_lossy(&run1.stderr)
   );
   let run1_stdout = String::from_utf8_lossy(&run1.stdout);
-  assert!(run1_stdout.contains("Tapping Homebrew tap: user/tap"));
+  assert!(run1_stdout.contains("Trusting Homebrew tap: user/homebrew-tap"));
+  assert!(run1_stdout.contains("Tapping Homebrew tap: user/homebrew-tap"));
   assert!(run1_stdout.contains("Installing Homebrew formulae: fzf zsh"));
   assert!(run1_stdout.contains("Installing Homebrew casks: firefox slack"));
   assert!(run1_stdout.contains("Installing from Mac App Store: Excel (123) Word (155)"));
@@ -386,12 +403,15 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   assert!(brew_log_after_run1.contains("install --formula zsh"));
   assert!(brew_log_after_run1.contains("install --cask firefox"));
   assert!(brew_log_after_run1.contains("install --cask slack"));
-  let slow_lists_after_run1 = brew_log_after_run1
-    .lines()
-    .filter(|l| l.starts_with("slow_list "))
-    .count();
+  assert_eq!(
+    brew_log_after_run1
+      .lines()
+      .filter(|l| l.starts_with("slow_list "))
+      .count(),
+    0
+  );
 
-  // Run 2: must NOT invoke install or slow per-package list on any already-installed item
+  // Run 2: skips taps, trusts, installs, and makes zero slow per-package list calls
   let run2 = Command::new("zsh")
     .arg("-c")
     .arg(&script)
@@ -404,10 +424,26 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     String::from_utf8_lossy(&run2.stderr)
   );
   let run2_stdout = String::from_utf8_lossy(&run2.stdout);
+  assert!(!run2_stdout.contains("Trusting Homebrew tap:"));
+  assert!(!run2_stdout.contains("Tapping Homebrew tap:"));
   assert!(!run2_stdout.contains("Installing Homebrew formulae:"));
   assert!(!run2_stdout.contains("Installing Homebrew casks:"));
   assert!(!run2_stdout.contains("Installing from Mac App Store:"));
   let brew_log_after_run2 = fs::read_to_string(env.state_dir.join("brew.log")).unwrap();
+  assert_eq!(
+    brew_log_after_run2
+      .lines()
+      .filter(|l| l.starts_with("tap "))
+      .count(),
+    1
+  );
+  assert_eq!(
+    brew_log_after_run2
+      .lines()
+      .filter(|l| l.starts_with("trust "))
+      .count(),
+    1
+  );
   assert_eq!(
     brew_log_after_run2
       .lines()
@@ -420,7 +456,7 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
       .lines()
       .filter(|l| l.starts_with("slow_list "))
       .count(),
-    slow_lists_after_run1
+    0
   );
 
   let mas_log = fs::read_to_string(env.state_dir.join("mas.log")).unwrap();
@@ -455,20 +491,15 @@ fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> 
     false,
     true,
     false,
-    false,
-    vec!["user/tap".into()],
+    true,
+    vec!["user/homebrew-tap".into()],
     vec!["fzf".into(), "zsh".into()],
     casks,
     mas_apps,
   );
 
-  // Execute twice: first installs everything, second skips via fast -1 list (no slow_list/install)
+  // Execute twice: first installs everything, second skips taps/trusts/installs with zero slow_list calls
   action.execute()?;
-  let slow_lists_after_run1 = fs::read_to_string(env.state_dir.join("brew.log"))
-    .unwrap()
-    .lines()
-    .filter(|l| l.starts_with("slow_list "))
-    .count();
   action.execute()?;
 
   let brew_log = fs::read_to_string(env.state_dir.join("brew.log")).unwrap();
@@ -476,6 +507,14 @@ fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> 
   let expected_brew_installs = 4;
   #[cfg(not(target_os = "macos"))]
   let expected_brew_installs = 2;
+  assert_eq!(
+    brew_log.lines().filter(|l| l.starts_with("tap ")).count(),
+    1
+  );
+  assert_eq!(
+    brew_log.lines().filter(|l| l.starts_with("trust ")).count(),
+    1
+  );
   assert_eq!(
     brew_log
       .lines()
@@ -488,7 +527,7 @@ fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> 
       .lines()
       .filter(|l| l.starts_with("slow_list "))
       .count(),
-    slow_lists_after_run1
+    0
   );
 
   #[cfg(target_os = "macos")]

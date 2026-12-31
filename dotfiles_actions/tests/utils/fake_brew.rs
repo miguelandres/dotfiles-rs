@@ -59,7 +59,18 @@ STATE="{}"
 LOG="$STATE/brew.log"
 cmd="$1"; shift
 case "$cmd" in
-  tap|trust)
+  tap)
+    if [ $# -eq 0 ]; then
+      if [ -f "$STATE/taps" ]; then
+        cat "$STATE/taps"
+      fi
+    else
+      tap_norm="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's|/homebrew-|/|')"
+      echo "tap $*" >> "$LOG"
+      grep -qxF -- "$tap_norm" "$STATE/taps" 2>/dev/null || echo "$tap_norm" >> "$STATE/taps"
+    fi
+    ;;
+  trust)
     echo "$cmd $*" >> "$LOG"
     ;;
   list)
