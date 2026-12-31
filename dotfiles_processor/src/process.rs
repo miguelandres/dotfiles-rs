@@ -19,6 +19,8 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+//! Top-level CLI command dispatch and execution.
+
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -67,6 +69,7 @@ fn format_generate_script_command(
   parts.join(" ")
 }
 
+/// Dispatches and executes the CLI subcommand specified in `flag_data`.
 pub fn process(flag_data: &FlagData) -> Result<(), DotfilesError> {
   match &flag_data.command {
     #[cfg(any(target_os = "linux", target_os = "macos"))]

@@ -19,6 +19,8 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+//! Configuration file contexts, default inheritance, and shell script generation.
+
 use std::{
   path::{Path, PathBuf},
   str::FromStr,
@@ -179,6 +181,8 @@ impl TryFrom<&Path> for Context {
 }
 
 impl Context {
+  /// Creates a child [`Context`] for `file`, resolved relative to this context's directory and
+  /// inheriting its current defaults.
   pub fn subcontext(&self, file: &Path) -> Result<Context, DotfilesError> {
     let absolute_file = convert_path_to_absolute(file, self.file.parent())?;
     debug!(
@@ -193,6 +197,8 @@ impl Context {
     })
   }
 
+  /// Reads and parses the YAML configuration file for this context, populating its defaults and
+  /// steps.
   pub fn parse_file(&mut self) -> Result<(), DotfilesError> {
     debug!("Parsing configuration {}", self.file.display());
     {

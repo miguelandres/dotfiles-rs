@@ -19,9 +19,12 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+//! Command-line flag definitions and logging verbosity options.
+
 use clap::{ArgAction, Parser, Subcommand, ValueEnum};
 use log::LevelFilter;
 
+/// Parsed top-level command-line arguments for `dotfiles`.
 #[derive(Parser)]
 #[command(author, version)]
 #[command(name = "dotfiles")]
@@ -30,6 +33,7 @@ use log::LevelFilter;
   about = "A simple dotfile manager that can be configured using yaml. See https://github.com/miguelandres/dotfiles-rs"
 )]
 pub struct FlagData {
+  /// Subcommand to run.
   #[command(subcommand)]
   pub command: Command,
   /// Sets the logging verbosity level explicitly (default: info).
@@ -79,6 +83,7 @@ impl FlagData {
   }
 }
 
+/// Logging verbosity levels accepted on the command line.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, PartialOrd, Ord, ValueEnum)]
 pub enum LogLevelFilter {
   /// A level lower than all log levels.
@@ -96,6 +101,7 @@ pub enum LogLevelFilter {
 }
 
 impl LogLevelFilter {
+  /// Returns the lowercase CLI argument string corresponding to this log level.
   pub fn as_cli_str(self) -> &'static str {
     match self {
       LogLevelFilter::Off => "off",
@@ -121,6 +127,7 @@ impl From<LogLevelFilter> for LevelFilter {
   }
 }
 
+/// Top-level subcommands supported by the `dotfiles` CLI.
 #[derive(Subcommand)]
 pub enum Command {
   /// Installs Homebrew on Mac or Linuxbrew on Linux, see <http://brew.sh>
