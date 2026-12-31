@@ -78,25 +78,6 @@
       },
       "args": [],
       "cwd": "${workspaceFolder}"
-    },
-    {
-      "type": "lldb",
-      "request": "launch",
-      "name": "Debug integration test 'lib'",
-      "cargo": {
-        "args": [
-          "test",
-          "--no-run",
-          "--test=lib",
-          "--package=dotfiles_core"
-        ],
-        "filter": {
-          "name": "lib",
-          "kind": "test"
-        }
-      },
-      "args": [],
-      "cwd": "${workspaceFolder}"
     }
   ]
 }

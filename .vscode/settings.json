@@ -2,8 +2,7 @@
   "files.watcherExclude": {
     "**/target": true
   },
-  "rust-client.channel": "stable",
   "files.exclude": {
-    "**/resources/tests/**/errors/**": true,
+    "**/resources/tests/**/errors/**": true
   }
 }
