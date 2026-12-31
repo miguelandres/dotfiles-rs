@@ -47,3 +47,38 @@ pub mod link;
 pub mod ohmyzsh_install;
 
 pub use filesystem;
+
+#[cfg(unix)]
+pub(crate) fn fetch_install_script(
+  url: &str,
+  installer_name: &str,
+) -> Result<std::ffi::OsString, dotfiles_core::error::DotfilesError> {
+  use dotfiles_core::error::{DotfilesError, execution_error};
+  use std::ffi::OsString;
+  use std::os::unix::ffi::OsStringExt;
+  use std::process::Command;
+
+  let output = Command::new("curl")
+    .args(["-fsSL", url])
+    .output()
+    .map_err(|err| {
+      DotfilesError::from(
+        format!("Couldn't download {installer_name} install script with curl: {err}"),
+        execution_error(Some(err), None),
+      )
+    })?;
+  if !output.status.success() {
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let stderr = stderr.trim();
+    let detail = if stderr.is_empty() {
+      format!("{:?}", output.status)
+    } else {
+      format!("{:?}: {stderr}", output.status)
+    };
+    return Err(DotfilesError::from(
+      format!("Failed to download {installer_name} install script ({detail})"),
+      execution_error(None, Some(output.status)),
+    ));
+  }
+  Ok(OsString::from_vec(output.stdout))
+}

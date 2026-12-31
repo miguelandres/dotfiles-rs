@@ -22,12 +22,15 @@
 //! This module contains the [OhMyZshInstallAction] that sets up ohmyzsh
 
 use dotfiles_core::action::Action;
-use dotfiles_core::error::DotfilesError;
+use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_core::exec_wrapper::execute_commands;
 use dotfiles_core::path::{find_executable_in_path, process_home_dir_in_path};
 use log::{debug, info};
 use std::path::Path;
 use std::process::Command;
+
+const OH_MY_ZSH_INSTALL_SCRIPT_URL: &str =
+  "https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh";
 
 /// [OhMyZshInstallAction] sets up ohmyzsh.
 pub struct OhMyZshInstallAction {
@@ -95,8 +98,14 @@ impl Action for OhMyZshInstallAction {
       debug!("Default shell is already zsh, skipping chsh");
     } else {
       info!("Setting zsh as default shell with chsh");
-      let mut cmd = Command::new("sh");
-      cmd.args(["-c", "chsh -s \"$(command -v zsh)\""]);
+      let zsh_path = find_executable_in_path("zsh").ok_or_else(|| {
+        DotfilesError::from(
+          "Couldn't find `zsh` executable on PATH after installation".to_owned(),
+          ErrorType::CoreError,
+        )
+      })?;
+      let mut cmd = Command::new("chsh");
+      cmd.arg("-s").arg(&zsh_path);
       execute_commands(
         vec![cmd],
         "Couldn't run chsh to set the shell to zsh",
@@ -104,11 +113,13 @@ impl Action for OhMyZshInstallAction {
       )?;
     }
     info!("Running Oh My Zsh installation script");
+    let script = crate::fetch_install_script(OH_MY_ZSH_INSTALL_SCRIPT_URL, "Oh My Zsh")?;
     let mut cmd = Command::new("sh");
-    cmd.args([
-      "-c",
-      "sh -c \"$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\"",
-    ]);
+    cmd
+      .env("RUNZSH", "no")
+      .env("CHSH", "no")
+      .arg("-c")
+      .arg(script);
     execute_commands(
       vec![cmd],
       "Couldn't install ohmyzsh",
@@ -140,10 +151,9 @@ impl Action for OhMyZshInstallAction {
       lines.push("  fi".to_owned());
     }
     lines.push("  log_step 'Installing Oh My Zsh'".to_owned());
-    lines.push(
-      "  sh -c \"$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\""
-        .to_owned(),
-    );
+    lines.push(format!(
+      "  RUNZSH=no CHSH=no sh -c \"$(curl -fsSL {OH_MY_ZSH_INSTALL_SCRIPT_URL})\""
+    ));
     lines.push("fi".to_owned());
     Ok(vec![lines.join("\n")])
   }
@@ -241,6 +251,11 @@ mod tests {
     assert!(script[0].contains("case \"$(uname -s)\" in"));
     assert!(script[0].contains("Linux) sudo apt install -y zsh ;;"));
     assert!(script[0].contains("Darwin) brew install zsh ;;"));
+    assert!(script[0].contains("RUNZSH=no CHSH=no sh -c"));
+    assert!(
+      script[0]
+        .contains("https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh")
+    );
     assert!(!script[0].contains("chsh"));
 
     let with_chsh = OhMyZshInstallAction::new(false);

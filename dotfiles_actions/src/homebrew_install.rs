@@ -38,6 +38,9 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::Command;
 
+const HOMEBREW_INSTALL_SCRIPT_URL: &str =
+  "https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh";
+
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 const DEFAULT_BREW_BIN: &str = "/opt/homebrew/bin/brew";
 #[cfg(all(target_os = "macos", not(target_arch = "aarch64")))]
@@ -110,11 +113,9 @@ impl Action for HomebrewInstallAction {
   fn execute(&self) -> Result<(), DotfilesError> {
     if !self.check_brew_is_installed() {
       info!("Running Homebrew installation script");
-      let mut cmd = Command::new("sh");
-      cmd.args([
-        "-c",
-        "/bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"",
-      ]);
+      let script = crate::fetch_install_script(HOMEBREW_INSTALL_SCRIPT_URL, "Homebrew")?;
+      let mut cmd = Command::new("/bin/bash");
+      cmd.arg("-c").arg(script);
       let result = execute_commands(
         vec![cmd],
         "Error running homebrew installer",
@@ -168,7 +169,7 @@ impl Action for HomebrewInstallAction {
       "esac",
       "if ! command -v brew >/dev/null 2>&1 && [ ! -x \"$_brew_bin\" ]; then",
       "  log_step 'Installing Homebrew'",
-      "  /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"",
+      &format!("  /bin/bash -c \"$(curl -fsSL {HOMEBREW_INSTALL_SCRIPT_URL})\""),
       "  if [ -n \"$_brew_shellenv\" ]; then",
       "    grep -qxF -- \"$_brew_shellenv\" \"$HOME/.zprofile\" 2>/dev/null || printf '%s\\n' \"$_brew_shellenv\" >> \"$HOME/.zprofile\"",
       "    grep -qxF -- \"$_brew_shellenv\" \"$HOME/.bash_profile\" 2>/dev/null || printf '%s\\n' \"$_brew_shellenv\" >> \"$HOME/.bash_profile\"",
