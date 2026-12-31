@@ -12,7 +12,6 @@ jobs:
     outputs:
       tag: ${{ github.ref_name }}
       name: ${{ github.ref_name }}
-      upload_url: ${{ steps.create_release.outputs.upload_url }}
       package_prefix: dotfiles-${{ github.ref_name }}
     steps:
       - name: Checkout repository

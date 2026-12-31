@@ -14,11 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       activity_check: ${{ steps.activity_check.outputs.alive }}
-      date: ${{ steps.current_time_underscores.outputs.formattedTime }}
-      tag: nightly-${{ steps.current_time_dashes.outputs.formattedTime }}
-      name: Nightly ${{ steps.current_time_dashes.outputs.formattedTime }}
-      upload_url: ${{ steps.create_release.outputs.upload_url }}
-      package_prefix: dotfiles-nightly-${{ steps.current_time_underscores.outputs.formattedTime }}
+      tag: nightly-${{ steps.current_time.outputs.dashes }}
+      name: Nightly ${{ steps.current_time.outputs.dashes }}
+      package_prefix: dotfiles-nightly-${{ steps.current_time.outputs.underscores }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -28,52 +26,42 @@ jobs:
       - name: Activity check
         id: activity_check
         run: |
-          :
-          # Based off https://github.community/t/trigger-workflow-if-there-is-commit-in-last-24-hours/17074/3
-          curl -sL https://api.github.com/repos/$GITHUB_REPOSITORY/commits | jq -r '[.[]][0]' > $HOME/commit.json
-          date="$(jq -r '.commit.committer.date' $HOME/commit.json)"
-          timestamp=$(date --utc -d "$date" +%s)
-          days=$(( ( $(date --utc +%s) - $timestamp ) / 86400 ))
-          author="$(jq -r '.commit.committer.name' $HOME/commit.json)"
-          url="$(jq -r '.html_url' $HOME/commit.json)"
-          rm -f $HOME/commit.json
-          echo "Repository activity: $timestamp $author $url"
+          timestamp="$(git log -1 --format=%ct)"
+          author="$(git log -1 --format=%cn)"
+          sha="$(git log -1 --format=%H)"
+          days=$(( ( $(date -u +%s) - timestamp ) / 86400 ))
+          echo "Repository activity: $timestamp $author $sha"
           alive=0
-          if [ "${{ github.event_name }}" == "repository_dispatch" ] || [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "[WARNING] Ignoring activity check: workflow triggered manually."
             alive=1
-          elif [[ $days < 1 ]]; then
-            echo Repository active
+          elif [ "$days" -lt 1 ]; then
+            echo "Repository active"
             alive=1
           else
             echo "[WARNING] Repository not updated: event ${{ github.event_name }} not allowed to modify stale repository."
           fi
-          if [[ $alive == 1 ]]; then
-            echo "alive=true" >> $GITHUB_OUTPUT
+          if [ "$alive" -eq 1 ]; then
+            echo "alive=true" >> "$GITHUB_OUTPUT"
           else
-            echo "alive=false" >> $GITHUB_OUTPUT
+            echo "alive=false" >> "$GITHUB_OUTPUT"
           fi
         shell: bash
 
-      - name: Get current time with dashes
-        uses: josStorer/get-current-time@v2
-        id: current_time_dashes
-        with:
-          format: YYYY-MM-DD
-
-      - name: Get current time with underscores
-        uses: josStorer/get-current-time@v2
-        id: current_time_underscores
-        with:
-          format: YYYY_MM_DD
+      - name: Get current UTC date
+        id: current_time
+        run: |
+          echo "dashes=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          echo "underscores=$(date -u +%Y_%m_%d)" >> "$GITHUB_OUTPUT"
+        shell: bash
 
       - name: Create release
         if: steps.activity_check.outputs.alive == 'true'
         id: create_release
         uses: ncipollo/release-action@v1
         with:
-          tag: nightly-${{ steps.current_time_dashes.outputs.formattedTime }}
-          name: Nightly ${{ steps.current_time_dashes.outputs.formattedTime }}
+          tag: nightly-${{ steps.current_time.outputs.dashes }}
+          name: Nightly ${{ steps.current_time.outputs.dashes }}
           prerelease: true
 
       - name: Update CHANGELOG
@@ -83,14 +71,14 @@ jobs:
         uses: requarks/changelog-action@v1
         with:
           token: ${{ github.token }}
-          tag: nightly-${{ steps.current_time_dashes.outputs.formattedTime }}
+          tag: nightly-${{ steps.current_time.outputs.dashes }}
 
       - name: Commit CHANGELOG.md
         if: steps.activity_check.outputs.alive == 'true'
         uses: stefanzweifel/git-auto-commit-action@v7
         with:
           branch: main
-          commit_message: "docs: update CHANGELOG.md for nightly-${{ steps.current_time_dashes.outputs.formattedTime }} [skip ci]"
+          commit_message: "docs: update CHANGELOG.md for nightly-${{ steps.current_time.outputs.dashes }} [skip ci]"
           file_pattern: CHANGELOG.md
 
   build-and-publish:
