@@ -19,7 +19,7 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use dotfiles_core::error::DotfilesError;
+use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_processor::context::Context;
 use dotfiles_processor::step::Step;
 use std::{
@@ -28,6 +28,7 @@ use std::{
   str::FromStr,
   time::{SystemTime, UNIX_EPOCH},
 };
+use strict_yaml_rust::StrictYaml;
 
 #[test]
 fn context_fails_to_parse_nonexistent_file() -> Result<(), DotfilesError> {
@@ -126,6 +127,46 @@ steps:
   }
 
   fs::remove_dir_all(&tmp).unwrap();
+  Ok(())
+}
+
+#[test]
+fn invalid_subconfig_entry_attaches_offending_yaml_node() -> Result<(), DotfilesError> {
+  let nanos = SystemTime::now()
+    .duration_since(UNIX_EPOCH)
+    .unwrap()
+    .as_nanos();
+  let tmp = std::env::temp_dir().join(format!(
+    "dotfiles_ctx_invalid_subconfig_{}_{}",
+    std::process::id(),
+    nanos
+  ));
+  fs::create_dir_all(&tmp).unwrap();
+
+  let main_yaml = tmp.join("main.yaml");
+  fs::write(
+    &main_yaml,
+    "\
+steps:
+  - subconfig:
+      - nested_key: value
+",
+  )
+  .unwrap();
+
+  let mut ctx = Context::try_from(main_yaml.as_path())?;
+  let err = ctx.parse_file().unwrap_err();
+  fs::remove_dir_all(&tmp).unwrap();
+
+  match err.error_type() {
+    ErrorType::UnexpectedYamlTypeError { encountered, .. } => {
+      assert!(
+        matches!(encountered.as_ref(), StrictYaml::Hash(_)),
+        "expected offending Hash node, got {encountered:?}"
+      );
+    }
+    other => panic!("expected UnexpectedYamlTypeError, got {other:?}"),
+  }
   Ok(())
 }
 
