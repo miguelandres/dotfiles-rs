@@ -22,12 +22,7 @@
 use dotfiles_core::error::{DotfilesError, ErrorType};
 use dotfiles_processor::context::Context;
 use dotfiles_processor::step::Step;
-use std::{
-  fs,
-  path::PathBuf,
-  str::FromStr,
-  time::{SystemTime, UNIX_EPOCH},
-};
+use std::{fs, path::PathBuf, str::FromStr};
 use strict_yaml_rust::StrictYaml;
 
 #[test]
@@ -73,19 +68,10 @@ fn context_parses_correct_defaults() -> Result<(), DotfilesError> {
 
 #[test]
 fn subcontext_inherits_and_merges_parent_defaults() -> Result<(), DotfilesError> {
-  let nanos = SystemTime::now()
-    .duration_since(UNIX_EPOCH)
-    .unwrap()
-    .as_nanos();
-  let tmp = std::env::temp_dir().join(format!(
-    "dotfiles_ctx_defaults_{}_{}",
-    std::process::id(),
-    nanos
-  ));
-  fs::create_dir_all(&tmp).unwrap();
+  let tmp = tempfile::tempdir().unwrap();
 
-  let sub_yaml = tmp.join("sub.yaml");
-  let main_yaml = tmp.join("main.yaml");
+  let sub_yaml = tmp.path().join("sub.yaml");
+  let main_yaml = tmp.path().join("main.yaml");
   fs::write(
     &sub_yaml,
     "\
@@ -126,24 +112,14 @@ steps:
     _ => panic!("expected Subconfig step"),
   }
 
-  fs::remove_dir_all(&tmp).unwrap();
   Ok(())
 }
 
 #[test]
 fn invalid_subconfig_entry_attaches_offending_yaml_node() -> Result<(), DotfilesError> {
-  let nanos = SystemTime::now()
-    .duration_since(UNIX_EPOCH)
-    .unwrap()
-    .as_nanos();
-  let tmp = std::env::temp_dir().join(format!(
-    "dotfiles_ctx_invalid_subconfig_{}_{}",
-    std::process::id(),
-    nanos
-  ));
-  fs::create_dir_all(&tmp).unwrap();
+  let tmp = tempfile::tempdir().unwrap();
 
-  let main_yaml = tmp.join("main.yaml");
+  let main_yaml = tmp.path().join("main.yaml");
   fs::write(
     &main_yaml,
     "\
@@ -156,7 +132,6 @@ steps:
 
   let mut ctx = Context::try_from(main_yaml.as_path())?;
   let err = ctx.parse_file().unwrap_err();
-  fs::remove_dir_all(&tmp).unwrap();
 
   match err.error_type() {
     ErrorType::UnexpectedYamlTypeError { encountered, .. } => {
@@ -170,33 +145,9 @@ steps:
   Ok(())
 }
 
-struct TempDir(PathBuf);
-
-impl TempDir {
-  fn new(prefix: &str) -> Self {
-    let nanos = SystemTime::now()
-      .duration_since(UNIX_EPOCH)
-      .unwrap()
-      .as_nanos();
-    let path = std::env::temp_dir().join(format!("{prefix}_{}_{nanos}", std::process::id()));
-    fs::create_dir_all(&path).unwrap();
-    Self(path)
-  }
-
-  fn path(&self) -> &std::path::Path {
-    &self.0
-  }
-}
-
-impl Drop for TempDir {
-  fn drop(&mut self) {
-    let _ = fs::remove_dir_all(&self.0);
-  }
-}
-
 #[test]
 fn subconfig_detects_direct_self_cycle() -> Result<(), DotfilesError> {
-  let tmp = TempDir::new("dotfiles_ctx_direct_cycle");
+  let tmp = tempfile::tempdir().unwrap();
   let self_yaml = tmp.path().join("self.yaml");
   fs::write(&self_yaml, "steps:\n  - subconfig:\n      - self.yaml\n").unwrap();
 
@@ -209,7 +160,7 @@ fn subconfig_detects_direct_self_cycle() -> Result<(), DotfilesError> {
 
 #[test]
 fn subconfig_detects_indirect_cycle() -> Result<(), DotfilesError> {
-  let tmp = TempDir::new("dotfiles_ctx_indirect_cycle");
+  let tmp = tempfile::tempdir().unwrap();
   fs::create_dir_all(tmp.path().join("sub")).unwrap();
   let a_yaml = tmp.path().join("a.yaml");
   let b_yaml = tmp.path().join("sub/b.yaml");
@@ -225,7 +176,7 @@ fn subconfig_detects_indirect_cycle() -> Result<(), DotfilesError> {
 
 #[test]
 fn subconfig_allows_shared_non_cyclic_includes() -> Result<(), DotfilesError> {
-  let tmp = TempDir::new("dotfiles_ctx_shared_include");
+  let tmp = tempfile::tempdir().unwrap();
   let shared_yaml = tmp.path().join("shared.yaml");
   let branch_yaml = tmp.path().join("branch.yaml");
   let root_yaml = tmp.path().join("root.yaml");

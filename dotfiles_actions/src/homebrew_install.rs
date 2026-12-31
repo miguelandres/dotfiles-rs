@@ -220,23 +220,12 @@ mod tests {
   #[test]
   fn ensure_line_in_file_is_idempotent() {
     use super::{BREW_SHELLENV_LINE, ensure_line_in_file};
-    use std::env;
     use std::fs;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
-    let nanos = SystemTime::now()
-      .duration_since(UNIX_EPOCH)
-      .unwrap()
-      .as_nanos();
-    let tmp = env::temp_dir().join(format!(
-      "dotfiles_brew_profile_{}_{}",
-      std::process::id(),
-      nanos
-    ));
-    fs::create_dir_all(&tmp).unwrap();
+    let tmp = tempfile::tempdir().unwrap();
 
     // Creating a new profile file and calling twice adds the line only once
-    let new_profile = tmp.join(".zprofile");
+    let new_profile = tmp.path().join(".zprofile");
     ensure_line_in_file(&new_profile, BREW_SHELLENV_LINE).unwrap();
     ensure_line_in_file(&new_profile, BREW_SHELLENV_LINE).unwrap();
     assert_eq!(
@@ -245,7 +234,7 @@ mod tests {
     );
 
     // Existing file without trailing newline gets a clean newline separator and no duplicate
-    let existing_profile = tmp.join(".bash_profile");
+    let existing_profile = tmp.path().join(".bash_profile");
     fs::write(&existing_profile, "export FOO=bar").unwrap();
     ensure_line_in_file(&existing_profile, BREW_SHELLENV_LINE).unwrap();
     ensure_line_in_file(&existing_profile, BREW_SHELLENV_LINE).unwrap();
@@ -253,7 +242,5 @@ mod tests {
       fs::read_to_string(&existing_profile).unwrap(),
       format!("export FOO=bar\n{BREW_SHELLENV_LINE}\n")
     );
-
-    fs::remove_dir_all(&tmp).unwrap();
   }
 }

@@ -25,11 +25,11 @@ use std::env;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+use tempfile::TempDir;
 
 /// Temporary directory with fake `brew` (and `mas`) binaries for testing `brew` actions.
 pub struct FakeBrewEnv {
-  root: PathBuf,
+  _root: TempDir,
   /// Directory containing the fake `brew` (and `mas`) executables.
   pub bin_dir: PathBuf,
   /// Directory storing fake installation state, `brew.log`, and `mas.log`.
@@ -39,13 +39,12 @@ pub struct FakeBrewEnv {
 impl FakeBrewEnv {
   /// Creates a new isolated fake `brew` environment under the system temp directory.
   pub fn new(prefix: &str) -> Self {
-    let nanos = SystemTime::now()
-      .duration_since(UNIX_EPOCH)
-      .unwrap()
-      .as_nanos();
-    let root = env::temp_dir().join(format!("{prefix}_{}_{nanos}", std::process::id()));
-    let bin_dir = root.join("bin");
-    let state_dir = root.join("state");
+    let root = tempfile::Builder::new()
+      .prefix(&format!("{prefix}_"))
+      .tempdir()
+      .unwrap();
+    let bin_dir = root.path().join("bin");
+    let state_dir = root.path().join("state");
     fs::create_dir_all(&bin_dir).unwrap();
     fs::create_dir_all(&state_dir).unwrap();
 
@@ -149,7 +148,7 @@ esac
     fs::set_permissions(&fake_mas, fs::Permissions::from_mode(0o755)).unwrap();
 
     Self {
-      root,
+      _root: root,
       bin_dir,
       state_dir,
     }
@@ -162,11 +161,5 @@ esac
       self.bin_dir.display(),
       env::var("PATH").unwrap_or_default()
     )
-  }
-}
-
-impl Drop for FakeBrewEnv {
-  fn drop(&mut self) {
-    let _ = fs::remove_dir_all(&self.root);
   }
 }

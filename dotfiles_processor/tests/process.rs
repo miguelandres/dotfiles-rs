@@ -22,30 +22,19 @@
 #![cfg(test)]
 
 use std::fs;
-use std::path::PathBuf;
 use std::process::Command as StdCommand;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use dotfiles_core::error::DotfilesError;
 use dotfiles_processor::context::{Context, REPOSITORY_URL};
 use dotfiles_processor::flags::{Command, FlagData};
 use dotfiles_processor::process::process;
 
-fn unique_temp_dir(prefix: &str) -> PathBuf {
-  let nanos = SystemTime::now()
-    .duration_since(UNIX_EPOCH)
-    .unwrap()
-    .as_nanos();
-  let dir = std::env::temp_dir().join(format!("{}_{}_{}", prefix, std::process::id(), nanos));
-  fs::create_dir_all(&dir).unwrap();
-  dir
-}
-
 #[cfg(unix)]
 #[test]
 fn generate_script_end_to_end_portable_across_relocation_and_subconfigs()
 -> Result<(), DotfilesError> {
-  let tmp = unique_temp_dir("dotfiles_gen_script");
+  let root = tempfile::tempdir().unwrap();
+  let tmp = root.path().join("orig");
   let scripts_dir = tmp.join("scripts");
   let sub_a_dir = tmp.join("sub_a");
   let deep_dir = sub_a_dir.join("deep");
@@ -193,8 +182,7 @@ steps:
   );
 
   // Relocate the ENTIRE directory tree to a brand new path before running the script!
-  let relocated = unique_temp_dir("dotfiles_gen_relocated");
-  fs::remove_dir_all(&relocated).unwrap();
+  let relocated = root.path().join("relocated");
   fs::rename(&tmp, &relocated).unwrap();
   let relocated_script = relocated.join("scripts/setup.sh");
 
@@ -248,14 +236,13 @@ steps:
   );
   assert!(relocated.join("sub_b/ci_skipped_marker").is_file());
 
-  fs::remove_dir_all(&relocated).unwrap();
   Ok(())
 }
 
 #[test]
 fn generate_script_omits_unused_helpers_and_has_no_full_paths() -> Result<(), DotfilesError> {
-  let tmp = unique_temp_dir("dotfiles_gen_minimal");
-  let yaml_path = tmp.join("minimal.yaml");
+  let tmp = tempfile::tempdir().unwrap();
+  let yaml_path = tmp.path().join("minimal.yaml");
   fs::write(
     &yaml_path,
     "\
@@ -278,11 +265,10 @@ steps:
   assert!(script.contains("set -eu\n"));
   assert!(!script.contains("is_running_in_ci()"));
   assert!(!script.contains("resolve_symlink_target()"));
-  assert!(!script.contains(tmp.to_str().unwrap()));
+  assert!(!script.contains(tmp.path().to_str().unwrap()));
   assert!(script.contains("Creating directory some_dir"));
   assert!(script.contains("mkdir some_dir"));
 
-  fs::remove_dir_all(&tmp).unwrap();
   Ok(())
 }
 
@@ -290,7 +276,8 @@ steps:
 #[test]
 fn apply_config_and_generated_script_are_idempotent_across_repeated_runs()
 -> Result<(), DotfilesError> {
-  let tmp = unique_temp_dir("dotfiles_idem_e2e");
+  let tmp_dir = tempfile::tempdir().unwrap();
+  let tmp = tmp_dir.path();
   let sub_dir = tmp.join("sub");
   fs::create_dir_all(&sub_dir).unwrap();
 
@@ -384,7 +371,8 @@ steps:
   }
 
   // 3. Fresh directory: run generated script twice from scratch
-  let fresh = unique_temp_dir("dotfiles_idem_fresh");
+  let fresh_dir = tempfile::tempdir().unwrap();
+  let fresh = fresh_dir.path();
   let fresh_sub = fresh.join("sub");
   fs::create_dir_all(&fresh_sub).unwrap();
   fs::write(fresh.join("target_file.txt"), "hello").unwrap();
@@ -416,15 +404,13 @@ steps:
   assert!(fs::read_link(fresh.join("dangling_link")).is_ok());
   assert!(fresh.join("sub/sub_plain_link").is_file());
 
-  fs::remove_dir_all(&tmp).unwrap();
-  fs::remove_dir_all(&fresh).unwrap();
   Ok(())
 }
 
 #[test]
 fn generate_script_supports_apt_and_brew_across_all_oses() -> Result<(), DotfilesError> {
-  let tmp = unique_temp_dir("dotfiles_cross_os_script");
-  let yaml_path = tmp.join("cross_os.yaml");
+  let tmp = tempfile::tempdir().unwrap();
+  let yaml_path = tmp.path().join("cross_os.yaml");
   fs::write(
     &yaml_path,
     "\
@@ -467,6 +453,5 @@ steps:
     assert!(err.is_unsupported_os(), "unexpected error: {err}");
   }
 
-  fs::remove_dir_all(&tmp).unwrap();
   Ok(())
 }

@@ -158,31 +158,25 @@ mod tests {
   use dotfiles_core::action::Action;
   use std::env;
   use std::fs;
-  use std::path::PathBuf;
   use std::sync::Mutex;
-  use std::time::{SystemTime, UNIX_EPOCH};
+  use tempfile::TempDir;
 
   static ENV_LOCK: Mutex<()> = Mutex::new(());
 
   struct EnvGuard {
     prev_home: Option<String>,
     prev_zsh: Option<String>,
-    temp_dir: PathBuf,
+    temp_dir: TempDir,
   }
 
   impl EnvGuard {
-    fn new(prefix: &str) -> Self {
-      let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-      let temp_dir = env::temp_dir().join(format!("{}_{}_{}", prefix, std::process::id(), nanos));
-      fs::create_dir_all(&temp_dir).unwrap();
+    fn new() -> Self {
+      let temp_dir = tempfile::tempdir().unwrap();
       let prev_home = env::var("HOME").ok();
       let prev_zsh = env::var("ZSH").ok();
       // SAFETY: Synchronized by ENV_LOCK across tests in this module.
       unsafe {
-        env::set_var("HOME", &temp_dir);
+        env::set_var("HOME", temp_dir.path());
         env::remove_var("ZSH");
       }
       Self {
@@ -206,14 +200,13 @@ mod tests {
           None => env::remove_var("ZSH"),
         }
       }
-      let _ = fs::remove_dir_all(&self.temp_dir);
     }
   }
 
   #[test]
   fn detects_oh_my_zsh_via_env_or_home_directory() {
     let _lock = ENV_LOCK.lock().unwrap();
-    let guard = EnvGuard::new("dotfiles_omz_check");
+    let guard = EnvGuard::new();
     let action = OhMyZshInstallAction::new(true);
 
     assert!(!action.check_oh_my_zsh_is_installed());
@@ -236,7 +229,7 @@ mod tests {
     }
     assert!(!action.check_oh_my_zsh_is_installed());
 
-    fs::create_dir_all(guard.temp_dir.join(".oh-my-zsh")).unwrap();
+    fs::create_dir_all(guard.temp_dir.path().join(".oh-my-zsh")).unwrap();
     assert!(action.check_oh_my_zsh_is_installed());
   }
 
@@ -262,12 +255,12 @@ mod tests {
 
     // Running generated script when ~/.oh-my-zsh already exists is a no-op in zsh
     let _lock = ENV_LOCK.lock().unwrap();
-    let guard = EnvGuard::new("dotfiles_omz_script_idem");
-    fs::create_dir_all(guard.temp_dir.join(".oh-my-zsh")).unwrap();
+    let guard = EnvGuard::new();
+    fs::create_dir_all(guard.temp_dir.path().join(".oh-my-zsh")).unwrap();
     let out = std::process::Command::new("zsh")
       .arg("-c")
       .arg(format!("#!/bin/zsh\nset -eu\n{}\n", chsh_script[0]))
-      .env("HOME", &guard.temp_dir)
+      .env("HOME", guard.temp_dir.path())
       .env_remove("ZSH")
       .output()
       .unwrap();

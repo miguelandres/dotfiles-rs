@@ -27,7 +27,7 @@ use dotfiles_actions::create::{CreateDefaults, FakeCreateAction};
 use dotfiles_core::{action::Action, error::DotfilesError};
 use filesystem::{FakeFileSystem, FileSystem};
 
-use crate::utils::{EnvGuard, TempDir, check_action_fail, read_test_yaml, setup_fs};
+use crate::utils::{EnvGuard, check_action_fail, read_test_yaml, setup_fs};
 
 #[test]
 fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
@@ -335,7 +335,7 @@ fn create_dir_fails_when_regular_file_exists() {
 fn create_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   use std::process::Command;
 
-  let tmp_dir = TempDir::new("dotfiles_create_idem");
+  let tmp_dir = tempfile::tempdir().unwrap();
   let tmp = tmp_dir.path();
 
   let fs = FakeFileSystem::new();

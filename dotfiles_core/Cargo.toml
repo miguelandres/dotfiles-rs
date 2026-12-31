@@ -9,3 +9,6 @@ getset.workspace = true
 home.workspace = true
 log.workspace = true
 strict-yaml-rust.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

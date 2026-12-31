@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 use dotfiles_actions::exec::{ExecAction, ExecDefaults};
 use dotfiles_core::{action::Action, error::DotfilesError, shell::shell_escape};
 
-use crate::utils::{EnvGuard, TempDir, check_action_fail, read_test_yaml};
+use crate::utils::{EnvGuard, check_action_fail, read_test_yaml};
 
 #[test]
 fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
@@ -34,7 +34,7 @@ fn skip_in_ci_is_respected() -> Result<(), DotfilesError> {
   env.set("DOTFILES_TESTING_ENV_VAR", "true");
   env.set("TESTING_ONLY_FAKE_CI", "true");
 
-  let temp_dir = TempDir::new("dotfiles_exec_skip_in_ci");
+  let temp_dir = tempfile::tempdir().unwrap();
   let target_dir = temp_dir.path().join("created_dir");
   let escaped_target = shell_escape(target_dir.to_str().unwrap());
 
@@ -178,7 +178,7 @@ fn exec_action_generates_script() -> Result<(), DotfilesError> {
 #[cfg(unix)]
 #[test]
 fn exec_runs_in_zsh_with_current_dir_and_handles_signal_termination() {
-  let temp_dir = TempDir::new("dotfiles_exec_special");
+  let temp_dir = tempfile::tempdir().unwrap();
   let tricky_dir = temp_dir.path().join("dir with spaces and $HOME 'quotes'");
   std::fs::create_dir_all(&tricky_dir).unwrap();
 

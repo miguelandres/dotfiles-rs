@@ -25,11 +25,11 @@ use std::env;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+use tempfile::TempDir;
 
 /// Temporary directory with fake `dpkg-query` and `sudo` binaries for testing `apt` actions.
 pub struct FakeAptEnv {
-  root: PathBuf,
+  _root: TempDir,
   /// Directory containing the fake `dpkg-query` and `sudo` executables.
   pub bin_dir: PathBuf,
   /// Directory storing fake installation state and `apt.log`.
@@ -39,13 +39,12 @@ pub struct FakeAptEnv {
 impl FakeAptEnv {
   /// Creates a new isolated fake `apt` environment under the system temp directory.
   pub fn new(prefix: &str) -> Self {
-    let nanos = SystemTime::now()
-      .duration_since(UNIX_EPOCH)
-      .unwrap()
-      .as_nanos();
-    let root = env::temp_dir().join(format!("{prefix}_{}_{nanos}", std::process::id()));
-    let bin_dir = root.join("bin");
-    let state_dir = root.join("state");
+    let root = tempfile::Builder::new()
+      .prefix(&format!("{prefix}_"))
+      .tempdir()
+      .unwrap();
+    let bin_dir = root.path().join("bin");
+    let state_dir = root.path().join("state");
     fs::create_dir_all(&bin_dir).unwrap();
     fs::create_dir_all(&state_dir).unwrap();
 
@@ -97,7 +96,7 @@ done
     fs::set_permissions(&fake_sudo, fs::Permissions::from_mode(0o755)).unwrap();
 
     Self {
-      root,
+      _root: root,
       bin_dir,
       state_dir,
     }
@@ -110,11 +109,5 @@ done
       self.bin_dir.display(),
       env::var("PATH").unwrap_or_default()
     )
-  }
-}
-
-impl Drop for FakeAptEnv {
-  fn drop(&mut self) {
-    let _ = fs::remove_dir_all(&self.root);
   }
 }

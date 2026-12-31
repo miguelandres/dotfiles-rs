@@ -21,7 +21,7 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-use crate::utils::{EnvGuard, TempDir, check_action_fail, read_test_yaml, setup_fs};
+use crate::utils::{EnvGuard, check_action_fail, read_test_yaml, setup_fs};
 use dotfiles_actions::link::{FakeLinkAction, LinkDefaults};
 use dotfiles_core::Action;
 use dotfiles_core::error::DotfilesError;
@@ -794,7 +794,7 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   use std::os::unix::fs::symlink as std_symlink;
   use std::process::Command;
 
-  let tmp_dir = TempDir::new("dotfiles_link_idem");
+  let tmp_dir = tempfile::tempdir().unwrap();
   let tmp = tmp_dir.path();
   std_fs::create_dir_all(tmp.join("dir with spaces")).unwrap();
   std_fs::write(tmp.join("dir with spaces/it's target.txt"), "hello").unwrap();
@@ -921,7 +921,7 @@ fn link_generated_script_handles_leading_dash_paths_in_zsh() -> Result<(), Dotfi
   use std::os::unix::fs::symlink as std_symlink;
   use std::process::Command;
 
-  let tmp_dir = TempDir::new("dotfiles_link_dash");
+  let tmp_dir = tempfile::tempdir().unwrap();
   let tmp = tmp_dir.path();
   std_fs::write(tmp.join("-target.txt"), "hello").unwrap();
   std_fs::write(tmp.join("-forced_link"), "old").unwrap();

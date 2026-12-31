@@ -26,13 +26,12 @@ use dotfiles_core::yaml_util::read_yaml_file;
 use filesystem::FakeFileSystem;
 use filesystem::FileSystem;
 use std::env;
-use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
 use strict_yaml_rust::StrictYaml;
 
 #[cfg(unix)]
@@ -110,37 +109,6 @@ pub fn prepend_to_path(dir: &Path) -> EnvGuard {
   let new_path = format!("{}:{}", dir.display(), env::var("PATH").unwrap_or_default());
   guard.set("PATH", &new_path);
   guard
-}
-
-/// Unique temporary directory that is automatically deleted on drop.
-pub struct TempDir {
-  path: PathBuf,
-}
-
-impl TempDir {
-  /// Creates a new uniquely named temporary directory under `std::env::temp_dir()`.
-  pub fn new(prefix: &str) -> Self {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let nanos = SystemTime::now()
-      .duration_since(UNIX_EPOCH)
-      .unwrap()
-      .as_nanos();
-    let path = env::temp_dir().join(format!("{prefix}_{}_{}_{}", std::process::id(), nanos, seq));
-    fs::create_dir_all(&path).unwrap();
-    Self { path }
-  }
-
-  /// Returns the path of the temporary directory.
-  pub fn path(&self) -> &Path {
-    &self.path
-  }
-}
-
-impl Drop for TempDir {
-  fn drop(&mut self) {
-    let _ = fs::remove_dir_all(&self.path);
-  }
 }
 
 pub fn check_action_fail<A: Action>(action: &A, error_message: String) {

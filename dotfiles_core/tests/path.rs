@@ -26,7 +26,6 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use dotfiles_core::path::{find_executable_in_path, is_executable_file, process_home_dir_in_path};
 
@@ -66,50 +65,31 @@ fn test_does_not_convert_component_that_starts_with_tilde() {
 
 #[test]
 fn is_executable_file_distinguishes_executables_plain_files_and_dirs() {
-  let nanos = SystemTime::now()
-    .duration_since(UNIX_EPOCH)
-    .unwrap()
-    .as_nanos();
-  let tmp = env::temp_dir().join(format!(
-    "dotfiles_path_exec_{}_{}",
-    std::process::id(),
-    nanos
-  ));
-  fs::create_dir_all(&tmp).unwrap();
+  let tmp = tempfile::tempdir().unwrap();
 
-  let exec_file = tmp.join("run.sh");
+  let exec_file = tmp.path().join("run.sh");
   fs::write(&exec_file, "#!/bin/sh\n").unwrap();
   fs::set_permissions(&exec_file, fs::Permissions::from_mode(0o755)).unwrap();
 
-  let non_exec_file = tmp.join("readme.txt");
+  let non_exec_file = tmp.path().join("readme.txt");
   fs::write(&non_exec_file, "hello").unwrap();
   fs::set_permissions(&non_exec_file, fs::Permissions::from_mode(0o644)).unwrap();
 
-  let sub_dir = tmp.join("sub");
+  let sub_dir = tmp.path().join("sub");
   fs::create_dir(&sub_dir).unwrap();
 
   assert!(is_executable_file(&exec_file));
   assert!(!is_executable_file(&non_exec_file));
   assert!(!is_executable_file(&sub_dir));
-  assert!(!is_executable_file(&tmp.join("missing")));
-
-  fs::remove_dir_all(&tmp).unwrap();
+  assert!(!is_executable_file(&tmp.path().join("missing")));
 }
 
 #[test]
 fn find_executable_in_path_respects_order_and_skips_non_executables() {
   let _lock = PATH_LOCK.lock().unwrap();
-  let nanos = SystemTime::now()
-    .duration_since(UNIX_EPOCH)
-    .unwrap()
-    .as_nanos();
-  let tmp = env::temp_dir().join(format!(
-    "dotfiles_find_exec_{}_{}",
-    std::process::id(),
-    nanos
-  ));
-  let first_dir = tmp.join("first");
-  let second_dir = tmp.join("second");
+  let tmp = tempfile::tempdir().unwrap();
+  let first_dir = tmp.path().join("first");
+  let second_dir = tmp.path().join("second");
   fs::create_dir_all(&first_dir).unwrap();
   fs::create_dir_all(&second_dir).unwrap();
 
@@ -139,7 +119,6 @@ fn find_executable_in_path_respects_order_and_skips_non_executables() {
       None => env::remove_var("PATH"),
     }
   }
-  fs::remove_dir_all(&tmp).unwrap();
 
   assert_eq!(found, Some(real_exec));
   assert_eq!(missing, None);
