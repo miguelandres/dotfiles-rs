@@ -23,184 +23,181 @@
 <a href=#23 id=23 data-nosnippet>23</a>//! packages using apt on debian-based distros
 <a href=#24 id=24 data-nosnippet>24</a>
 <a href=#25 id=25 data-nosnippet>25</a></span><span class="kw">use </span><span class="kw">crate</span>::install_command::InstallCommand;
-<a href=#26 id=26 data-nosnippet>26</a><span class="kw">use </span>dotfiles_core::error::{DotfilesError, ErrorType};
-<a href=#27 id=27 data-nosnippet>27</a><span class="kw">use </span>dotfiles_core::shell::shell_escape;
-<a href=#28 id=28 data-nosnippet>28</a><span class="kw">use </span>dotfiles_core::yaml_util;
-<a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span>dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
-<a href=#30 id=30 data-nosnippet>30</a><span class="kw">use </span>getset::Getters;
-<a href=#31 id=31 data-nosnippet>31</a><span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
-<a href=#32 id=32 data-nosnippet>32</a></span><span class="kw">use </span>log::debug;
-<a href=#33 id=33 data-nosnippet>33</a><span class="kw">use </span>log::trace;
-<a href=#34 id=34 data-nosnippet>34</a><span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
-<a href=#35 id=35 data-nosnippet>35</a></span><span class="kw">use </span>std::collections::HashSet;
-<a href=#36 id=36 data-nosnippet>36</a><span class="kw">use </span>std::path::Path;
-<a href=#37 id=37 data-nosnippet>37</a><span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
-<a href=#38 id=38 data-nosnippet>38</a></span><span class="kw">use </span>std::process::Command;
-<a href=#39 id=39 data-nosnippet>39</a><span class="kw">use </span>strict_yaml_rust::StrictYaml;
-<a href=#40 id=40 data-nosnippet>40</a>
-<a href=#41 id=41 data-nosnippet>41</a><span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
-<a href=#42 id=42 data-nosnippet>42</a></span><span class="kw">fn </span>installed_apt_packages(packages: <span class="kw-2">&amp;</span>[String]) -&gt; HashSet&lt;String&gt; {
-<a href=#43 id=43 data-nosnippet>43</a>  <span class="kw">let </span><span class="prelude-val">Ok</span>(output) = Command::new(<span class="string">"dpkg-query"</span>)
-<a href=#44 id=44 data-nosnippet>44</a>    .args([<span class="string">"-W"</span>, <span class="string">"-f=${Package}\t${Status}\n"</span>])
-<a href=#45 id=45 data-nosnippet>45</a>    .args(packages)
-<a href=#46 id=46 data-nosnippet>46</a>    .output()
-<a href=#47 id=47 data-nosnippet>47</a>  <span class="kw">else </span>{
-<a href=#48 id=48 data-nosnippet>48</a>    <span class="kw">return </span>HashSet::new();
-<a href=#49 id=49 data-nosnippet>49</a>  };
-<a href=#50 id=50 data-nosnippet>50</a>  String::from_utf8_lossy(<span class="kw-2">&amp;</span>output.stdout)
-<a href=#51 id=51 data-nosnippet>51</a>    .lines()
-<a href=#52 id=52 data-nosnippet>52</a>    .filter_map(|line| {
-<a href=#53 id=53 data-nosnippet>53</a>      <span class="kw">let </span>(pkg, status) = line.split_once(<span class="string">'\t'</span>)<span class="question-mark">?</span>;
-<a href=#54 id=54 data-nosnippet>54</a>      (status == <span class="string">"install ok installed"</span>).then(|| pkg.to_owned())
-<a href=#55 id=55 data-nosnippet>55</a>    })
-<a href=#56 id=56 data-nosnippet>56</a>    .collect()
-<a href=#57 id=57 data-nosnippet>57</a>}
-<a href=#58 id=58 data-nosnippet>58</a>
-<a href=#59 id=59 data-nosnippet>59</a><span class="kw">fn </span>apt_install_script(items: <span class="kw-2">&amp;</span>[String]) -&gt; String {
-<a href=#60 id=60 data-nosnippet>60</a>  <span class="kw">if </span>items.len() == <span class="number">1 </span>{
-<a href=#61 id=61 data-nosnippet>61</a>    <span class="kw">let </span>pkg = shell_escape(<span class="kw-2">&amp;</span>items[<span class="number">0</span>]);
-<a href=#62 id=62 data-nosnippet>62</a>    <span class="kw">let </span>log_msg = shell_escape(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"Installing apt package: {}"</span>, items[<span class="number">0</span>]));
-<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">return </span>[
-<a href=#64 id=64 data-nosnippet>64</a>      <span class="macro">format!</span>(
-<a href=#65 id=65 data-nosnippet>65</a>        <span class="string">"if [ \"$(dpkg-query -W -f='${{Status}}' {pkg} 2&gt;/dev/null || true)\" != 'install ok installed' ]; then"
-<a href=#66 id=66 data-nosnippet>66</a>      </span>),
-<a href=#67 id=67 data-nosnippet>67</a>      <span class="macro">format!</span>(<span class="string">"  printf '%s\\n' {log_msg}"</span>),
-<a href=#68 id=68 data-nosnippet>68</a>      <span class="macro">format!</span>(<span class="string">"  {}"</span>, apt_install_command(items).to_shell_command()),
-<a href=#69 id=69 data-nosnippet>69</a>      <span class="string">"fi"</span>.to_owned(),
-<a href=#70 id=70 data-nosnippet>70</a>    ]
-<a href=#71 id=71 data-nosnippet>71</a>    .join(<span class="string">"\n"</span>);
-<a href=#72 id=72 data-nosnippet>72</a>  }
-<a href=#73 id=73 data-nosnippet>73</a>  <span class="kw">let </span>escaped_items: Vec&lt;String&gt; = items.iter().map(|it| shell_escape(it)).collect();
-<a href=#74 id=74 data-nosnippet>74</a>  <span class="kw">let </span>items_list = escaped_items.join(<span class="string">" "</span>);
-<a href=#75 id=75 data-nosnippet>75</a>  [
-<a href=#76 id=76 data-nosnippet>76</a>    <span class="macro">format!</span>(
-<a href=#77 id=77 data-nosnippet>77</a>      <span class="string">"_installed_packages=\"$(dpkg-query -W -f='${{Package}}\\t${{Status}}\\n' {items_list} 2&gt;/dev/null | awk -F '\\t' '$2 == \"install ok installed\" {{print $1}}' || true)\""
-<a href=#78 id=78 data-nosnippet>78</a>    </span>),
-<a href=#79 id=79 data-nosnippet>79</a>    <span class="string">"_missing_packages=()"</span>.to_owned(),
-<a href=#80 id=80 data-nosnippet>80</a>    <span class="macro">format!</span>(<span class="string">"for _pkg in {items_list}; do"</span>),
-<a href=#81 id=81 data-nosnippet>81</a>    <span class="string">"  printf '%s\\n' \"$_installed_packages\" | grep -qxF -- \"$_pkg\" || _missing_packages+=(\"$_pkg\")"</span>.to_owned(),
-<a href=#82 id=82 data-nosnippet>82</a>    <span class="string">"done"</span>.to_owned(),
-<a href=#83 id=83 data-nosnippet>83</a>    <span class="string">"if [ \"${#_missing_packages[@]}\" -gt 0 ]; then"</span>.to_owned(),
-<a href=#84 id=84 data-nosnippet>84</a>    <span class="string">"  printf 'Installing apt packages: %s\\n' \"${_missing_packages[*]}\""</span>.to_owned(),
-<a href=#85 id=85 data-nosnippet>85</a>    <span class="string">"  sudo apt install -y \"${_missing_packages[@]}\""</span>.to_owned(),
-<a href=#86 id=86 data-nosnippet>86</a>    <span class="string">"fi"</span>.to_owned(),
-<a href=#87 id=87 data-nosnippet>87</a>  ]
-<a href=#88 id=88 data-nosnippet>88</a>  .join(<span class="string">"\n"</span>)
-<a href=#89 id=89 data-nosnippet>89</a>}
-<a href=#90 id=90 data-nosnippet>90</a>
-<a href=#91 id=91 data-nosnippet>91</a><span class="kw">fn </span>apt_install_command(items: <span class="kw-2">&amp;</span>[String]) -&gt; InstallCommand {
-<a href=#92 id=92 data-nosnippet>92</a>  <span class="kw">let </span><span class="kw-2">mut </span>args = <span class="macro">vec!</span>[<span class="string">"apt"</span>.into(), <span class="string">"install"</span>.into(), <span class="string">"-y"</span>.into()];
-<a href=#93 id=93 data-nosnippet>93</a>  args.extend(items.iter().cloned());
-<a href=#94 id=94 data-nosnippet>94</a>  InstallCommand::new(
-<a href=#95 id=95 data-nosnippet>95</a>    <span class="string">"sudo"</span>,
-<a href=#96 id=96 data-nosnippet>96</a>    args,
-<a href=#97 id=97 data-nosnippet>97</a>    <span class="string">"apt install"</span>,
-<a href=#98 id=98 data-nosnippet>98</a>    <span class="string">"installing apt packages"</span>,
-<a href=#99 id=99 data-nosnippet>99</a>    items.to_vec(),
-<a href=#100 id=100 data-nosnippet>100</a>  )
-<a href=#101 id=101 data-nosnippet>101</a>}
-<a href=#102 id=102 data-nosnippet>102</a>
-<a href=#103 id=103 data-nosnippet>103</a><span class="doccomment">/// The string that identifies the list of packages to install
-<a href=#104 id=104 data-nosnippet>104</a></span><span class="kw">pub const </span>PACKAGE_SETTING: <span class="kw-2">&amp;</span>str = <span class="string">"package"</span>;
-<a href=#105 id=105 data-nosnippet>105</a>
-<a href=#106 id=106 data-nosnippet>106</a><span class="doccomment">/// Default settings for [`AptAction`].
-<a href=#107 id=107 data-nosnippet>107</a></span><span class="attr">#[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
-<a href=#108 id=108 data-nosnippet>108</a></span><span class="kw">pub struct </span>AptDefaults {
-<a href=#109 id=109 data-nosnippet>109</a>  <span class="doccomment">/// Skips actions if running in a CI environment.
-<a href=#110 id=110 data-nosnippet>110</a>  </span><span class="kw">pub </span>skip_in_ci: bool,
-<a href=#111 id=111 data-nosnippet>111</a>}
-<a href=#112 id=112 data-nosnippet>112</a>
-<a href=#113 id=113 data-nosnippet>113</a><span class="kw">impl </span>AptDefaults {
-<a href=#114 id=114 data-nosnippet>114</a>  <span class="doccomment">/// Applies default overrides from a YAML hash.
-<a href=#115 id=115 data-nosnippet>115</a>  </span><span class="kw">pub fn </span>apply_yaml(<span class="kw-2">&amp;mut </span><span class="self">self</span>, yaml: <span class="kw-2">&amp;</span>StrictYaml) -&gt; <span class="prelude-ty">Result</span>&lt;(), DotfilesError&gt; {
-<a href=#116 id=116 data-nosnippet>116</a>    yaml_util::process_yaml_hash_until_first_err(yaml, |key, value| <span class="kw">match </span>key.as_str() {
-<a href=#117 id=117 data-nosnippet>117</a>      SKIP_IN_CI_SETTING =&gt; {
-<a href=#118 id=118 data-nosnippet>118</a>        <span class="self">self</span>.skip_in_ci = yaml_util::parse_as_boolean(value)<span class="question-mark">?</span>;
-<a href=#119 id=119 data-nosnippet>119</a>        <span class="prelude-val">Ok</span>(())
-<a href=#120 id=120 data-nosnippet>120</a>      }
-<a href=#121 id=121 data-nosnippet>121</a>      <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(DotfilesError::from(
-<a href=#122 id=122 data-nosnippet>122</a>        <span class="macro">format!</span>(<span class="string">"Action type `apt` could not parse settings, unknown setting: {key}"</span>),
-<a href=#123 id=123 data-nosnippet>123</a>        ErrorType::InconsistentConfigurationError,
-<a href=#124 id=124 data-nosnippet>124</a>      )),
-<a href=#125 id=125 data-nosnippet>125</a>    })
-<a href=#126 id=126 data-nosnippet>126</a>  }
-<a href=#127 id=127 data-nosnippet>127</a>}
-<a href=#128 id=128 data-nosnippet>128</a>
-<a href=#129 id=129 data-nosnippet>129</a><span class="doccomment">/// [AptAction] Installs software using apt.
-<a href=#130 id=130 data-nosnippet>130</a></span><span class="attr">#[derive(Eq, PartialEq, Debug, Getters)]
-<a href=#131 id=131 data-nosnippet>131</a></span><span class="kw">pub struct </span>AptAction {
-<a href=#132 id=132 data-nosnippet>132</a>  <span class="doccomment">/// Skips this action if it is running in a CI environment.
-<a href=#133 id=133 data-nosnippet>133</a>  </span>skip_in_ci: bool,
-<a href=#134 id=134 data-nosnippet>134</a>  <span class="doccomment">/// List of packages to install.
-<a href=#135 id=135 data-nosnippet>135</a>  </span><span class="attr">#[getset(get = <span class="string">"pub"</span>)]
-<a href=#136 id=136 data-nosnippet>136</a>  </span>packages: Vec&lt;String&gt;,
-<a href=#137 id=137 data-nosnippet>137</a>}
-<a href=#138 id=138 data-nosnippet>138</a>
-<a href=#139 id=139 data-nosnippet>139</a><span class="kw">impl </span>AptAction {
-<a href=#140 id=140 data-nosnippet>140</a>  <span class="doccomment">/// Constructs a new [AptAction]
-<a href=#141 id=141 data-nosnippet>141</a>  </span><span class="kw">pub fn </span>new(skip_in_ci: bool, packages: Vec&lt;String&gt;) -&gt; <span class="self">Self </span>{
-<a href=#142 id=142 data-nosnippet>142</a>    <span class="kw">let </span>action = AptAction {
-<a href=#143 id=143 data-nosnippet>143</a>      skip_in_ci,
-<a href=#144 id=144 data-nosnippet>144</a>      packages,
-<a href=#145 id=145 data-nosnippet>145</a>    };
-<a href=#146 id=146 data-nosnippet>146</a>    <span class="macro">trace!</span>(<span class="string">"Creating new {action:?}"</span>);
-<a href=#147 id=147 data-nosnippet>147</a>    action
-<a href=#148 id=148 data-nosnippet>148</a>  }
-<a href=#149 id=149 data-nosnippet>149</a>}
-<a href=#150 id=150 data-nosnippet>150</a>
-<a href=#151 id=151 data-nosnippet>151</a><span class="kw">impl </span>Action <span class="kw">for </span>AptAction {
-<a href=#152 id=152 data-nosnippet>152</a>  <span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
-<a href=#153 id=153 data-nosnippet>153</a>  </span><span class="kw">fn </span>execute(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), DotfilesError&gt; {
-<a href=#154 id=154 data-nosnippet>154</a>    <span class="kw">if </span><span class="self">self</span>.packages.is_empty() {
-<a href=#155 id=155 data-nosnippet>155</a>      <span class="macro">debug!</span>(<span class="string">"No apt packages specified, skipping"</span>);
-<a href=#156 id=156 data-nosnippet>156</a>    } <span class="kw">else </span>{
-<a href=#157 id=157 data-nosnippet>157</a>      <span class="kw">let </span>installed = installed_apt_packages(<span class="kw-2">&amp;</span><span class="self">self</span>.packages);
-<a href=#158 id=158 data-nosnippet>158</a>      <span class="kw">let </span>missing_packages: Vec&lt;String&gt; = <span class="self">self
-<a href=#159 id=159 data-nosnippet>159</a>        </span>.packages
-<a href=#160 id=160 data-nosnippet>160</a>        .iter()
-<a href=#161 id=161 data-nosnippet>161</a>        .filter(|pkg| !installed.contains(pkg.as_str()))
-<a href=#162 id=162 data-nosnippet>162</a>        .cloned()
-<a href=#163 id=163 data-nosnippet>163</a>        .collect();
-<a href=#164 id=164 data-nosnippet>164</a>      <span class="kw">if </span>missing_packages.is_empty() {
-<a href=#165 id=165 data-nosnippet>165</a>        <span class="macro">debug!</span>(<span class="string">"All apt packages are already installed, skipping"</span>);
-<a href=#166 id=166 data-nosnippet>166</a>      } <span class="kw">else </span>{
-<a href=#167 id=167 data-nosnippet>167</a>        apt_install_command(<span class="kw-2">&amp;</span>missing_packages).execute()<span class="question-mark">?</span>;
-<a href=#168 id=168 data-nosnippet>168</a>      }
-<a href=#169 id=169 data-nosnippet>169</a>    }
-<a href=#170 id=170 data-nosnippet>170</a>    <span class="prelude-val">Ok</span>(())
-<a href=#171 id=171 data-nosnippet>171</a>  }
-<a href=#172 id=172 data-nosnippet>172</a>
-<a href=#173 id=173 data-nosnippet>173</a>  <span class="attr">#[cfg(not(target_os = <span class="string">"linux"</span>))]
-<a href=#174 id=174 data-nosnippet>174</a>  </span><span class="kw">fn </span>execute(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), DotfilesError&gt; {
-<a href=#175 id=175 data-nosnippet>175</a>    <span class="prelude-val">Err</span>(DotfilesError::from(
-<a href=#176 id=176 data-nosnippet>176</a>      <span class="string">"`apt` actions can only be executed on Linux"</span>.to_owned(),
-<a href=#177 id=177 data-nosnippet>177</a>      ErrorType::UnsupportedOsError,
-<a href=#178 id=178 data-nosnippet>178</a>    ))
-<a href=#179 id=179 data-nosnippet>179</a>  }
-<a href=#180 id=180 data-nosnippet>180</a>
-<a href=#181 id=181 data-nosnippet>181</a>  <span class="kw">fn </span>skip_in_ci(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
-<a href=#182 id=182 data-nosnippet>182</a>    <span class="self">self</span>.skip_in_ci
-<a href=#183 id=183 data-nosnippet>183</a>  }
-<a href=#184 id=184 data-nosnippet>184</a>
-<a href=#185 id=185 data-nosnippet>185</a>  <span class="kw">fn </span>generate_script(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;String&gt;, DotfilesError&gt; {
-<a href=#186 id=186 data-nosnippet>186</a>    <span class="kw">if </span>!<span class="self">self</span>.packages.is_empty() {
-<a href=#187 id=187 data-nosnippet>187</a>      <span class="prelude-val">Ok</span>(<span class="macro">vec!</span>[apt_install_script(<span class="kw-2">&amp;</span><span class="self">self</span>.packages)])
-<a href=#188 id=188 data-nosnippet>188</a>    } <span class="kw">else </span>{
-<a href=#189 id=189 data-nosnippet>189</a>      <span class="prelude-val">Ok</span>(<span class="macro">vec!</span>[])
-<a href=#190 id=190 data-nosnippet>190</a>    }
-<a href=#191 id=191 data-nosnippet>191</a>  }
-<a href=#192 id=192 data-nosnippet>192</a>}
-<a href=#193 id=193 data-nosnippet>193</a>
-<a href=#194 id=194 data-nosnippet>194</a><span class="doccomment">/// Static parsing function to build a list of AptActions from YAML and defaults context
-<a href=#195 id=195 data-nosnippet>195</a></span><span class="kw">pub fn </span>parse_action_list(
-<a href=#196 id=196 data-nosnippet>196</a>  defaults: <span class="kw-2">&amp;</span>AptDefaults,
-<a href=#197 id=197 data-nosnippet>197</a>  yaml: <span class="kw-2">&amp;</span>StrictYaml,
-<a href=#198 id=198 data-nosnippet>198</a>  _current_dir: <span class="kw-2">&amp;</span>Path,
-<a href=#199 id=199 data-nosnippet>199</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;AptAction&gt;, DotfilesError&gt; {
-<a href=#200 id=200 data-nosnippet>200</a>  yaml_util::validate_yaml_hash_keys(<span class="string">"apt"</span>, yaml, <span class="kw-2">&amp;</span>[SKIP_IN_CI_SETTING, PACKAGE_SETTING])<span class="question-mark">?</span>;
-<a href=#201 id=201 data-nosnippet>201</a>  <span class="kw">let </span>skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)<span class="question-mark">?
-<a href=#202 id=202 data-nosnippet>202</a>    </span>.unwrap_or(defaults.skip_in_ci);
-<a href=#203 id=203 data-nosnippet>203</a>  <span class="kw">let </span>packages = yaml_util::get_optional_string_array_from_yaml_hash(PACKAGE_SETTING, yaml)<span class="question-mark">?</span>;
-<a href=#204 id=204 data-nosnippet>204</a>  <span class="prelude-val">Ok</span>(<span class="macro">vec!</span>[AptAction::new(skip_in_ci, packages)])
-<a href=#205 id=205 data-nosnippet>205</a>}
+<a href=#26 id=26 data-nosnippet>26</a><span class="kw">use </span>dotfiles_core::error::DotfilesError;
+<a href=#27 id=27 data-nosnippet>27</a><span class="attr">#[cfg(not(target_os = <span class="string">"linux"</span>))]
+<a href=#28 id=28 data-nosnippet>28</a></span><span class="kw">use </span>dotfiles_core::error::ErrorType;
+<a href=#29 id=29 data-nosnippet>29</a><span class="kw">use </span>dotfiles_core::shell::shell_escape;
+<a href=#30 id=30 data-nosnippet>30</a><span class="kw">use </span>dotfiles_core::yaml_util::YamlHashReader;
+<a href=#31 id=31 data-nosnippet>31</a><span class="kw">use </span>dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
+<a href=#32 id=32 data-nosnippet>32</a><span class="kw">use </span>getset::Getters;
+<a href=#33 id=33 data-nosnippet>33</a><span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
+<a href=#34 id=34 data-nosnippet>34</a></span><span class="kw">use </span>log::debug;
+<a href=#35 id=35 data-nosnippet>35</a><span class="kw">use </span>log::trace;
+<a href=#36 id=36 data-nosnippet>36</a><span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
+<a href=#37 id=37 data-nosnippet>37</a></span><span class="kw">use </span>std::collections::HashSet;
+<a href=#38 id=38 data-nosnippet>38</a><span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
+<a href=#39 id=39 data-nosnippet>39</a></span><span class="kw">use </span>std::process::Command;
+<a href=#40 id=40 data-nosnippet>40</a><span class="kw">use </span>strict_yaml_rust::StrictYaml;
+<a href=#41 id=41 data-nosnippet>41</a>
+<a href=#42 id=42 data-nosnippet>42</a><span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
+<a href=#43 id=43 data-nosnippet>43</a></span><span class="kw">fn </span>installed_apt_packages(packages: <span class="kw-2">&amp;</span>[String]) -&gt; HashSet&lt;String&gt; {
+<a href=#44 id=44 data-nosnippet>44</a>  <span class="kw">let </span><span class="prelude-val">Ok</span>(output) = Command::new(<span class="string">"dpkg-query"</span>)
+<a href=#45 id=45 data-nosnippet>45</a>    .args([<span class="string">"-W"</span>, <span class="string">"-f=${Package}\t${Status}\n"</span>])
+<a href=#46 id=46 data-nosnippet>46</a>    .args(packages)
+<a href=#47 id=47 data-nosnippet>47</a>    .output()
+<a href=#48 id=48 data-nosnippet>48</a>  <span class="kw">else </span>{
+<a href=#49 id=49 data-nosnippet>49</a>    <span class="kw">return </span>HashSet::new();
+<a href=#50 id=50 data-nosnippet>50</a>  };
+<a href=#51 id=51 data-nosnippet>51</a>  String::from_utf8_lossy(<span class="kw-2">&amp;</span>output.stdout)
+<a href=#52 id=52 data-nosnippet>52</a>    .lines()
+<a href=#53 id=53 data-nosnippet>53</a>    .filter_map(|line| {
+<a href=#54 id=54 data-nosnippet>54</a>      <span class="kw">let </span>(pkg, status) = line.split_once(<span class="string">'\t'</span>)<span class="question-mark">?</span>;
+<a href=#55 id=55 data-nosnippet>55</a>      (status == <span class="string">"install ok installed"</span>).then(|| pkg.to_owned())
+<a href=#56 id=56 data-nosnippet>56</a>    })
+<a href=#57 id=57 data-nosnippet>57</a>    .collect()
+<a href=#58 id=58 data-nosnippet>58</a>}
+<a href=#59 id=59 data-nosnippet>59</a>
+<a href=#60 id=60 data-nosnippet>60</a><span class="kw">fn </span>apt_install_script(items: <span class="kw-2">&amp;</span>[String]) -&gt; String {
+<a href=#61 id=61 data-nosnippet>61</a>  <span class="kw">if </span>items.len() == <span class="number">1 </span>{
+<a href=#62 id=62 data-nosnippet>62</a>    <span class="kw">let </span>pkg = shell_escape(<span class="kw-2">&amp;</span>items[<span class="number">0</span>]);
+<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">let </span>log_msg = shell_escape(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"Installing apt package: {}"</span>, items[<span class="number">0</span>]));
+<a href=#64 id=64 data-nosnippet>64</a>    <span class="kw">return </span>[
+<a href=#65 id=65 data-nosnippet>65</a>      <span class="macro">format!</span>(
+<a href=#66 id=66 data-nosnippet>66</a>        <span class="string">"if [ \"$(dpkg-query -W -f='${{Status}}' {pkg} 2&gt;/dev/null || true)\" != 'install ok installed' ]; then"
+<a href=#67 id=67 data-nosnippet>67</a>      </span>),
+<a href=#68 id=68 data-nosnippet>68</a>      <span class="macro">format!</span>(<span class="string">"  log_step {log_msg}"</span>),
+<a href=#69 id=69 data-nosnippet>69</a>      <span class="macro">format!</span>(<span class="string">"  {}"</span>, apt_install_command(items).to_shell_command()),
+<a href=#70 id=70 data-nosnippet>70</a>      <span class="string">"fi"</span>.to_owned(),
+<a href=#71 id=71 data-nosnippet>71</a>    ]
+<a href=#72 id=72 data-nosnippet>72</a>    .join(<span class="string">"\n"</span>);
+<a href=#73 id=73 data-nosnippet>73</a>  }
+<a href=#74 id=74 data-nosnippet>74</a>  <span class="kw">let </span>escaped_items: Vec&lt;String&gt; = items.iter().map(|it| shell_escape(it)).collect();
+<a href=#75 id=75 data-nosnippet>75</a>  <span class="kw">let </span>items_list = escaped_items.join(<span class="string">" "</span>);
+<a href=#76 id=76 data-nosnippet>76</a>  [
+<a href=#77 id=77 data-nosnippet>77</a>    <span class="macro">format!</span>(
+<a href=#78 id=78 data-nosnippet>78</a>      <span class="string">"_installed_packages=\"$(dpkg-query -W -f='${{Package}}\\t${{Status}}\\n' {items_list} 2&gt;/dev/null | awk -F '\\t' '$2 == \"install ok installed\" {{print $1}}' || true)\""
+<a href=#79 id=79 data-nosnippet>79</a>    </span>),
+<a href=#80 id=80 data-nosnippet>80</a>    <span class="string">"_missing_packages=()"</span>.to_owned(),
+<a href=#81 id=81 data-nosnippet>81</a>    <span class="macro">format!</span>(<span class="string">"for _pkg in {items_list}; do"</span>),
+<a href=#82 id=82 data-nosnippet>82</a>    <span class="string">"  printf '%s\\n' \"$_installed_packages\" | grep -qxF -- \"$_pkg\" || _missing_packages+=(\"$_pkg\")"</span>.to_owned(),
+<a href=#83 id=83 data-nosnippet>83</a>    <span class="string">"done"</span>.to_owned(),
+<a href=#84 id=84 data-nosnippet>84</a>    <span class="string">"if [ \"${#_missing_packages[@]}\" -gt 0 ]; then"</span>.to_owned(),
+<a href=#85 id=85 data-nosnippet>85</a>    <span class="string">"  log_step \"Installing apt packages: ${_missing_packages[*]}\""</span>.to_owned(),
+<a href=#86 id=86 data-nosnippet>86</a>    <span class="string">"  sudo apt install -y \"${_missing_packages[@]}\""</span>.to_owned(),
+<a href=#87 id=87 data-nosnippet>87</a>    <span class="string">"fi"</span>.to_owned(),
+<a href=#88 id=88 data-nosnippet>88</a>  ]
+<a href=#89 id=89 data-nosnippet>89</a>  .join(<span class="string">"\n"</span>)
+<a href=#90 id=90 data-nosnippet>90</a>}
+<a href=#91 id=91 data-nosnippet>91</a>
+<a href=#92 id=92 data-nosnippet>92</a><span class="kw">fn </span>apt_install_command(items: <span class="kw-2">&amp;</span>[String]) -&gt; InstallCommand {
+<a href=#93 id=93 data-nosnippet>93</a>  <span class="kw">let </span><span class="kw-2">mut </span>args = <span class="macro">vec!</span>[<span class="string">"apt"</span>.into(), <span class="string">"install"</span>.into(), <span class="string">"-y"</span>.into()];
+<a href=#94 id=94 data-nosnippet>94</a>  args.extend(items.iter().cloned());
+<a href=#95 id=95 data-nosnippet>95</a>  InstallCommand::new(
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="string">"sudo"</span>,
+<a href=#97 id=97 data-nosnippet>97</a>    args,
+<a href=#98 id=98 data-nosnippet>98</a>    <span class="string">"apt install"</span>,
+<a href=#99 id=99 data-nosnippet>99</a>    <span class="string">"installing apt packages"</span>,
+<a href=#100 id=100 data-nosnippet>100</a>    items.to_vec(),
+<a href=#101 id=101 data-nosnippet>101</a>  )
+<a href=#102 id=102 data-nosnippet>102</a>}
+<a href=#103 id=103 data-nosnippet>103</a>
+<a href=#104 id=104 data-nosnippet>104</a><span class="doccomment">/// The string that identifies the list of packages to install
+<a href=#105 id=105 data-nosnippet>105</a></span><span class="kw">pub const </span>PACKAGE_SETTING: <span class="kw-2">&amp;</span>str = <span class="string">"package"</span>;
+<a href=#106 id=106 data-nosnippet>106</a>
+<a href=#107 id=107 data-nosnippet>107</a><span class="doccomment">/// Default settings for [`AptAction`].
+<a href=#108 id=108 data-nosnippet>108</a></span><span class="attr">#[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
+<a href=#109 id=109 data-nosnippet>109</a></span><span class="kw">pub struct </span>AptDefaults {
+<a href=#110 id=110 data-nosnippet>110</a>  <span class="doccomment">/// Skips actions if running in a CI environment.
+<a href=#111 id=111 data-nosnippet>111</a>  </span><span class="kw">pub </span>skip_in_ci: bool,
+<a href=#112 id=112 data-nosnippet>112</a>}
+<a href=#113 id=113 data-nosnippet>113</a>
+<a href=#114 id=114 data-nosnippet>114</a><span class="kw">impl </span>AptDefaults {
+<a href=#115 id=115 data-nosnippet>115</a>  <span class="doccomment">/// Applies default overrides from a YAML hash.
+<a href=#116 id=116 data-nosnippet>116</a>  </span><span class="kw">pub fn </span>apply_yaml(<span class="kw-2">&amp;mut </span><span class="self">self</span>, yaml: <span class="kw-2">&amp;</span>StrictYaml) -&gt; <span class="prelude-ty">Result</span>&lt;(), DotfilesError&gt; {
+<a href=#117 id=117 data-nosnippet>117</a>    <span class="kw">let </span><span class="kw-2">mut </span>reader = YamlHashReader::new(yaml)<span class="question-mark">?</span>;
+<a href=#118 id=118 data-nosnippet>118</a>    <span class="self">self</span>.skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, <span class="self">self</span>.skip_in_ci)<span class="question-mark">?</span>;
+<a href=#119 id=119 data-nosnippet>119</a>    reader.finish(<span class="string">"apt"</span>)
+<a href=#120 id=120 data-nosnippet>120</a>  }
+<a href=#121 id=121 data-nosnippet>121</a>}
+<a href=#122 id=122 data-nosnippet>122</a>
+<a href=#123 id=123 data-nosnippet>123</a><span class="doccomment">/// [AptAction] Installs software using apt.
+<a href=#124 id=124 data-nosnippet>124</a></span><span class="attr">#[derive(Eq, PartialEq, Debug, Getters)]
+<a href=#125 id=125 data-nosnippet>125</a></span><span class="kw">pub struct </span>AptAction {
+<a href=#126 id=126 data-nosnippet>126</a>  <span class="doccomment">/// Skips this action if it is running in a CI environment.
+<a href=#127 id=127 data-nosnippet>127</a>  </span>skip_in_ci: bool,
+<a href=#128 id=128 data-nosnippet>128</a>  <span class="doccomment">/// List of packages to install.
+<a href=#129 id=129 data-nosnippet>129</a>  </span><span class="attr">#[getset(get = <span class="string">"pub"</span>)]
+<a href=#130 id=130 data-nosnippet>130</a>  </span>packages: Vec&lt;String&gt;,
+<a href=#131 id=131 data-nosnippet>131</a>}
+<a href=#132 id=132 data-nosnippet>132</a>
+<a href=#133 id=133 data-nosnippet>133</a><span class="kw">impl </span>AptAction {
+<a href=#134 id=134 data-nosnippet>134</a>  <span class="doccomment">/// Constructs a new [AptAction]
+<a href=#135 id=135 data-nosnippet>135</a>  </span><span class="kw">pub fn </span>new(skip_in_ci: bool, packages: Vec&lt;String&gt;) -&gt; <span class="self">Self </span>{
+<a href=#136 id=136 data-nosnippet>136</a>    <span class="kw">let </span>action = AptAction {
+<a href=#137 id=137 data-nosnippet>137</a>      skip_in_ci,
+<a href=#138 id=138 data-nosnippet>138</a>      packages,
+<a href=#139 id=139 data-nosnippet>139</a>    };
+<a href=#140 id=140 data-nosnippet>140</a>    <span class="macro">trace!</span>(<span class="string">"Creating new {action:?}"</span>);
+<a href=#141 id=141 data-nosnippet>141</a>    action
+<a href=#142 id=142 data-nosnippet>142</a>  }
+<a href=#143 id=143 data-nosnippet>143</a>}
+<a href=#144 id=144 data-nosnippet>144</a>
+<a href=#145 id=145 data-nosnippet>145</a><span class="kw">impl </span>Action <span class="kw">for </span>AptAction {
+<a href=#146 id=146 data-nosnippet>146</a>  <span class="kw">fn </span>name(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str {
+<a href=#147 id=147 data-nosnippet>147</a>    <span class="string">"apt"
+<a href=#148 id=148 data-nosnippet>148</a>  </span>}
+<a href=#149 id=149 data-nosnippet>149</a>
+<a href=#150 id=150 data-nosnippet>150</a>  <span class="attr">#[cfg(target_os = <span class="string">"linux"</span>)]
+<a href=#151 id=151 data-nosnippet>151</a>  </span><span class="kw">fn </span>execute(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), DotfilesError&gt; {
+<a href=#152 id=152 data-nosnippet>152</a>    <span class="kw">if </span><span class="self">self</span>.packages.is_empty() {
+<a href=#153 id=153 data-nosnippet>153</a>      <span class="macro">debug!</span>(<span class="string">"No apt packages specified, skipping"</span>);
+<a href=#154 id=154 data-nosnippet>154</a>    } <span class="kw">else </span>{
+<a href=#155 id=155 data-nosnippet>155</a>      <span class="kw">let </span>installed = installed_apt_packages(<span class="kw-2">&amp;</span><span class="self">self</span>.packages);
+<a href=#156 id=156 data-nosnippet>156</a>      <span class="kw">let </span>missing_packages: Vec&lt;String&gt; = <span class="self">self
+<a href=#157 id=157 data-nosnippet>157</a>        </span>.packages
+<a href=#158 id=158 data-nosnippet>158</a>        .iter()
+<a href=#159 id=159 data-nosnippet>159</a>        .filter(|pkg| !installed.contains(pkg.as_str()))
+<a href=#160 id=160 data-nosnippet>160</a>        .cloned()
+<a href=#161 id=161 data-nosnippet>161</a>        .collect();
+<a href=#162 id=162 data-nosnippet>162</a>      <span class="kw">if </span>missing_packages.is_empty() {
+<a href=#163 id=163 data-nosnippet>163</a>        <span class="macro">debug!</span>(<span class="string">"All apt packages are already installed, skipping"</span>);
+<a href=#164 id=164 data-nosnippet>164</a>      } <span class="kw">else </span>{
+<a href=#165 id=165 data-nosnippet>165</a>        apt_install_command(<span class="kw-2">&amp;</span>missing_packages).execute()<span class="question-mark">?</span>;
+<a href=#166 id=166 data-nosnippet>166</a>      }
+<a href=#167 id=167 data-nosnippet>167</a>    }
+<a href=#168 id=168 data-nosnippet>168</a>    <span class="prelude-val">Ok</span>(())
+<a href=#169 id=169 data-nosnippet>169</a>  }
+<a href=#170 id=170 data-nosnippet>170</a>
+<a href=#171 id=171 data-nosnippet>171</a>  <span class="attr">#[cfg(not(target_os = <span class="string">"linux"</span>))]
+<a href=#172 id=172 data-nosnippet>172</a>  </span><span class="kw">fn </span>execute(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), DotfilesError&gt; {
+<a href=#173 id=173 data-nosnippet>173</a>    <span class="prelude-val">Err</span>(DotfilesError::from(
+<a href=#174 id=174 data-nosnippet>174</a>      <span class="string">"`apt` actions can only be executed on Linux"</span>.to_owned(),
+<a href=#175 id=175 data-nosnippet>175</a>      ErrorType::UnsupportedOsError,
+<a href=#176 id=176 data-nosnippet>176</a>    ))
+<a href=#177 id=177 data-nosnippet>177</a>  }
+<a href=#178 id=178 data-nosnippet>178</a>
+<a href=#179 id=179 data-nosnippet>179</a>  <span class="kw">fn </span>skip_in_ci(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; bool {
+<a href=#180 id=180 data-nosnippet>180</a>    <span class="self">self</span>.skip_in_ci
+<a href=#181 id=181 data-nosnippet>181</a>  }
+<a href=#182 id=182 data-nosnippet>182</a>
+<a href=#183 id=183 data-nosnippet>183</a>  <span class="kw">fn </span>generate_script(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;String&gt;, DotfilesError&gt; {
+<a href=#184 id=184 data-nosnippet>184</a>    <span class="kw">if </span>!<span class="self">self</span>.packages.is_empty() {
+<a href=#185 id=185 data-nosnippet>185</a>      <span class="prelude-val">Ok</span>(<span class="macro">vec!</span>[apt_install_script(<span class="kw-2">&amp;</span><span class="self">self</span>.packages)])
+<a href=#186 id=186 data-nosnippet>186</a>    } <span class="kw">else </span>{
+<a href=#187 id=187 data-nosnippet>187</a>      <span class="prelude-val">Ok</span>(<span class="macro">vec!</span>[])
+<a href=#188 id=188 data-nosnippet>188</a>    }
+<a href=#189 id=189 data-nosnippet>189</a>  }
+<a href=#190 id=190 data-nosnippet>190</a>}
+<a href=#191 id=191 data-nosnippet>191</a>
+<a href=#192 id=192 data-nosnippet>192</a><span class="doccomment">/// Static parsing function to build a list of AptActions from YAML and defaults context
+<a href=#193 id=193 data-nosnippet>193</a></span><span class="kw">pub fn </span>parse_action_list(
+<a href=#194 id=194 data-nosnippet>194</a>  defaults: <span class="kw-2">&amp;</span>AptDefaults,
+<a href=#195 id=195 data-nosnippet>195</a>  yaml: <span class="kw-2">&amp;</span>StrictYaml,
+<a href=#196 id=196 data-nosnippet>196</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;AptAction&gt;, DotfilesError&gt; {
+<a href=#197 id=197 data-nosnippet>197</a>  <span class="kw">let </span><span class="kw-2">mut </span>reader = YamlHashReader::new(yaml)<span class="question-mark">?</span>;
+<a href=#198 id=198 data-nosnippet>198</a>  <span class="kw">let </span>skip_in_ci = reader.bool_or(SKIP_IN_CI_SETTING, defaults.skip_in_ci)<span class="question-mark">?</span>;
+<a href=#199 id=199 data-nosnippet>199</a>  <span class="kw">let </span>packages = reader.optional_string_array(PACKAGE_SETTING)<span class="question-mark">?</span>;
+<a href=#200 id=200 data-nosnippet>200</a>  reader.finish(<span class="string">"apt"</span>)<span class="question-mark">?</span>;
+<a href=#201 id=201 data-nosnippet>201</a>  <span class="prelude-val">Ok</span>(<span class="macro">vec!</span>[AptAction::new(skip_in_ci, packages)])
+<a href=#202 id=202 data-nosnippet>202</a>}
 </code></pre></div></section></main></body></html>
