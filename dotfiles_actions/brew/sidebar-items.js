@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"constant":["ADOPT_CASKS_SETTING","AUTO_TRUST_TAPS_SETTING","CASK_SETTING","FORCE_CASKS_SETTING","FORMULA_SETTING","TAP_SETTING"],"fn":["parse_action_list"],"struct":["BrewAction","BrewDefaults"]};
+window.SIDEBAR_ITEMS = {"constant":["ADOPT_CASKS_SETTING","AUTO_TRUST_TAPS_SETTING","CASK_SETTING","FORCE_CASKS_SETTING","FORMULA_SETTING","TAP_SETTING"],"fn":["mas_install_command","parse_action_list"],"struct":["BrewAction","BrewDefaults","MacAppStoreItem"]};
