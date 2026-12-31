@@ -159,3 +159,17 @@ fn exec_action_generates_script() -> Result<(), DotfilesError> {
   );
   Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn exec_handles_special_chars_in_current_dir_and_signal_termination() {
+  let temp_dir = TempDir::new("dotfiles_exec_special");
+  let tricky_dir = temp_dir.path().join("dir with spaces and $HOME 'quotes'");
+  std::fs::create_dir_all(&tricky_dir).unwrap();
+
+  let ok_action = ExecAction::new(false, "true".into(), None, false, &tricky_dir);
+  assert!(ok_action.execute().is_ok());
+
+  let killed_action = ExecAction::new(false, "kill -9 $$".into(), None, false, Path::new("/"));
+  assert!(killed_action.execute().is_err());
+}

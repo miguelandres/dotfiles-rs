@@ -19,6 +19,8 @@
 // OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 // WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+#![cfg_attr(not(test), warn(clippy::unwrap_used))]
+
 use clap::Parser;
 use dotfiles_processor::{
   flags::{Command, FlagData},

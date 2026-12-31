@@ -25,7 +25,7 @@ use std::path::Path;
 
 use dotfiles_core::action::SKIP_IN_CI_SETTING;
 use dotfiles_core::error::{DotfilesError, ErrorType, execution_error};
-use dotfiles_core::shell::shell_escape;
+use dotfiles_core::shell::{shell_cd_command, shell_escape};
 use dotfiles_core::{Action, yaml_util};
 use getset::{CopyGetters, Getters};
 use log::{debug, info, trace};
@@ -97,8 +97,8 @@ impl ExecAction {
     current_dir: &Path,
   ) -> Self {
     let full_command = format!(
-      "cd \"{}\" && {}",
-      current_dir.as_os_str().to_str().unwrap(),
+      "{} && {}",
+      shell_cd_command(&current_dir.to_string_lossy()),
       command
     );
     let action = ExecAction {
@@ -137,14 +137,16 @@ impl Action for ExecAction {
       },
       |status| match status.success() {
         true => Ok(()),
-        false => Err(DotfilesError::from(
-          format!(
-            "Command `{0}` failed with error code {1}",
-            self.command(),
-            status.code().unwrap()
-          ),
-          execution_error(None, Some(status)),
-        )),
+        false => {
+          let failure_detail = status.code().map_or_else(
+            || format!("{status:?}"),
+            |code| format!("error code {code}"),
+          );
+          Err(DotfilesError::from(
+            format!("Command `{}` failed with {failure_detail}", self.command()),
+            execution_error(None, Some(status)),
+          ))
+        }
       },
     )
   }
