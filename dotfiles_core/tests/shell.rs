@@ -160,6 +160,48 @@ fn shell_cd_command_handles_leading_dash() {
 
 #[cfg(unix)]
 #[test]
+fn resolve_symlink_target_shell_function_fails_on_symlink_loop() {
+  use std::fs;
+  use std::os::unix::fs::symlink;
+  use std::time::{SystemTime, UNIX_EPOCH};
+
+  let nanos = SystemTime::now()
+    .duration_since(UNIX_EPOCH)
+    .unwrap()
+    .as_nanos();
+  let tmp = std::env::temp_dir().join(format!(
+    "dotfiles_shell_symloop_{}_{}",
+    std::process::id(),
+    nanos
+  ));
+  fs::create_dir_all(&tmp).unwrap();
+  let loop_a = tmp.join("loop_a");
+  let loop_b = tmp.join("loop_b");
+  symlink(&loop_b, &loop_a).unwrap();
+  symlink(&loop_a, &loop_b).unwrap();
+
+  let script = format!(
+    "#!/bin/zsh\nset -eu\n{}\n_target=\"$(resolve_symlink_target {})\"\n",
+    resolve_symlink_target_shell_function(),
+    shell_escape(loop_a.to_str().unwrap())
+  );
+  let output = Command::new("zsh")
+    .arg("-c")
+    .arg(&script)
+    .output()
+    .expect("failed to run zsh");
+  let _ = fs::remove_dir_all(&tmp);
+
+  assert!(!output.status.success(), "expected symlink loop to fail");
+  let stderr = String::from_utf8_lossy(&output.stderr);
+  assert!(
+    stderr.contains("Too many levels of symbolic links"),
+    "unexpected stderr: {stderr}"
+  );
+}
+
+#[cfg(unix)]
+#[test]
 fn helper_shell_functions_are_valid_zsh() {
   let script = format!(
     "#!/bin/zsh\nset -eu\n{}\n{}\n",

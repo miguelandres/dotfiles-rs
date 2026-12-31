@@ -28,7 +28,7 @@ use dotfiles_core::error::ErrorType;
 use dotfiles_core::path::convert_path_to_absolute;
 use dotfiles_core::path::normalize_path;
 use dotfiles_core::shell::{
-  shell_escape, shell_escape_relative_parent_path, shell_escape_relative_path,
+  MAX_SYMLINK_HOPS, shell_escape, shell_escape_relative_parent_path, shell_escape_relative_path,
   shell_escape_runtime_absolute_path,
 };
 use dotfiles_core::yaml_util;
@@ -196,33 +196,42 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
       mut target: PathBuf,
     ) -> io::Result<bool> {
       if action.resolve_symlink_target() && fs.get_symlink_src(&target).is_ok() {
-        fn resolve_symlink_target<F: FileSystem + UnixFileSystem, P: AsRef<Path>>(
+        fn resolve_symlink_target<F: FileSystem + UnixFileSystem>(
           fs: &'_ F,
-          link_path: P,
+          start_path: &Path,
         ) -> io::Result<PathBuf> {
-          match fs.get_symlink_src(link_path.as_ref()) {
-            Ok(link_target) => {
-              let next = if link_target.is_absolute() {
-                link_target
-              } else if let Some(parent) = link_path.as_ref().parent() {
-                parent.join(link_target)
-              } else {
-                link_target
-              };
-              resolve_symlink_target(fs, next)
+          let mut current = start_path.to_path_buf();
+          for _ in 0..=MAX_SYMLINK_HOPS {
+            match fs.get_symlink_src(&current) {
+              Ok(link_target) => {
+                current = if link_target.is_absolute() {
+                  link_target
+                } else if let Some(parent) = current.parent() {
+                  parent.join(link_target)
+                } else {
+                  link_target
+                };
+              }
+              Err(e)
+                if [
+                  ErrorKind::IsADirectory,
+                  ErrorKind::InvalidInput,
+                  ErrorKind::NotFound,
+                ]
+                .contains(&e.kind()) =>
+              {
+                return Ok(current);
+              }
+              Err(e) => return Err(e),
             }
-            Err(e)
-              if [
-                ErrorKind::IsADirectory,
-                ErrorKind::InvalidInput,
-                ErrorKind::NotFound,
-              ]
-              .contains(&e.kind()) =>
-            {
-              Ok(PathBuf::from(link_path.as_ref()))
-            }
-            Err(e) => Err(e),
           }
+          Err(io::Error::new(
+            ErrorKind::InvalidInput,
+            format!(
+              "Too many levels of symbolic links while resolving {}",
+              start_path.display()
+            ),
+          ))
         }
         let resolved = resolve_symlink_target(fs, &target)?;
         debug!(

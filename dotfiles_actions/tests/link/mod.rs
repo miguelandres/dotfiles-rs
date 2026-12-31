@@ -735,6 +735,31 @@ fn link_force_replaces_symlink_to_dir_without_deleting_target_dir() -> Result<()
 }
 
 #[test]
+fn link_resolve_symlink_target_errors_on_symlink_loop() -> Result<(), DotfilesError> {
+  let fs = FakeFileSystem::new();
+  setup_fs(&fs)?;
+  fs.symlink("/home/user/loop_b", "/home/user/loop_a")
+    .unwrap();
+  fs.symlink("/home/user/loop_a", "/home/user/loop_b")
+    .unwrap();
+
+  let action = FakeLinkAction::new(
+    fs,
+    String::from("/home/user/final_link"),
+    String::from("/home/user/loop_a"),
+    LinkDefaults {
+      resolve_symlink_target: true,
+      ..Default::default()
+    },
+    PathBuf::from("/home/user"),
+  );
+  let err = action.execute().unwrap_err();
+  assert!(err.is_fs_error(), "unexpected error: {err}");
+  assert!(err.message().contains("Too many levels of symbolic links"));
+  Ok(())
+}
+
+#[test]
 fn link_resolve_symlink_target_is_idempotent() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   setup_fs(&fs)?;

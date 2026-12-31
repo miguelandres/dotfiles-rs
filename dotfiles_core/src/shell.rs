@@ -123,20 +123,31 @@ pub fn ci_check_shell_function() -> String {
   format!("is_running_in_ci() {{\n{}\n}}", checks.join(" || \\\n"))
 }
 
-/// Returns a POSIX shell function `resolve_symlink_target` that recursively resolves symlinks.
+/// Maximum number of symlink indirections followed by `resolve_symlink_target` before failing
+/// with a symlink-loop error (matches Linux `SYMLOOP_MAX`).
+pub const MAX_SYMLINK_HOPS: usize = 40;
+
+/// Returns a POSIX shell function `resolve_symlink_target` that resolves symlinks up to
+/// [`MAX_SYMLINK_HOPS`] levels deep and fails if a symlink loop is encountered.
 pub fn resolve_symlink_target_shell_function() -> String {
   [
-    "resolve_symlink_target() {",
-    "  _t=\"$1\"",
-    "  while [ -L \"$_t\" ]; do",
-    "    _next=\"$(readlink \"$_t\")\"",
-    "    case \"$_next\" in",
-    "      /*) _t=\"$_next\" ;;",
-    "      *) _t=\"$(dirname \"$_t\")/$_next\" ;;",
-    "    esac",
-    "  done",
-    "  printf '%s\\n' \"$_t\"",
-    "}",
+    "resolve_symlink_target() {".to_owned(),
+    "  _t=\"$1\"".to_owned(),
+    "  _hops=0".to_owned(),
+    "  while [ -L \"$_t\" ]; do".to_owned(),
+    "    _hops=$((_hops + 1))".to_owned(),
+    format!("    if [ \"$_hops\" -gt {MAX_SYMLINK_HOPS} ]; then"),
+    "      printf 'Too many levels of symbolic links while resolving %s\\n' \"$1\" >&2".to_owned(),
+    "      return 1".to_owned(),
+    "    fi".to_owned(),
+    "    _next=\"$(readlink -- \"$_t\")\"".to_owned(),
+    "    case \"$_next\" in".to_owned(),
+    "      /*) _t=\"$_next\" ;;".to_owned(),
+    "      *) _t=\"$(dirname -- \"$_t\")/$_next\" ;;".to_owned(),
+    "    esac".to_owned(),
+    "  done".to_owned(),
+    "  printf '%s\\n' \"$_t\"".to_owned(),
+    "}".to_owned(),
   ]
   .join("\n")
 }
