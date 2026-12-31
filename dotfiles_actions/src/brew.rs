@@ -28,7 +28,7 @@ use dotfiles_core::shell::shell_escape;
 use dotfiles_core::yaml_util::{
   fold_hash_until_first_err, get_optional_boolean_from_yaml_hash,
   get_optional_string_array_from_yaml_hash, parse_as_boolean, process_value_from_yaml_hash,
-  process_yaml_hash_until_first_err,
+  process_yaml_hash_until_first_err, validate_yaml_hash_keys,
 };
 use dotfiles_core::{Action, action::SKIP_IN_CI_SETTING};
 use getset::{CopyGetters, Getters};
@@ -140,6 +140,8 @@ pub const TAP_SETTING: &str = "tap";
 pub const FORMULA_SETTING: &str = "formula";
 /// The string that identifies the list of casks to install
 pub const CASK_SETTING: &str = "cask";
+/// The string that identifies the map of Mac App Store apps to install
+pub const MAS_SETTING: &str = "mas";
 
 /// Default settings for [`BrewAction`].
 #[derive(Copy, Clone, Eq, PartialEq, Debug, Default)]
@@ -546,6 +548,20 @@ pub fn parse_action_list(
   yaml: &StrictYaml,
   _current_dir: &Path,
 ) -> Result<Vec<BrewAction>, DotfilesError> {
+  validate_yaml_hash_keys(
+    "brew",
+    yaml,
+    &[
+      FORCE_CASKS_SETTING,
+      ADOPT_CASKS_SETTING,
+      AUTO_TRUST_TAPS_SETTING,
+      SKIP_IN_CI_SETTING,
+      TAP_SETTING,
+      FORMULA_SETTING,
+      CASK_SETTING,
+      MAS_SETTING,
+    ],
+  )?;
   let force_casks =
     get_optional_boolean_from_yaml_hash(FORCE_CASKS_SETTING, yaml)?.unwrap_or(defaults.force_casks);
   let adopt_casks =
@@ -557,7 +573,7 @@ pub fn parse_action_list(
   let taps = get_optional_string_array_from_yaml_hash(TAP_SETTING, yaml)?;
   let formulae = get_optional_string_array_from_yaml_hash(FORMULA_SETTING, yaml)?;
   let casks = get_optional_string_array_from_yaml_hash(CASK_SETTING, yaml)?;
-  let mas_apps = process_value_from_yaml_hash("mas", yaml, |mas_yaml| {
+  let mas_apps = process_value_from_yaml_hash(MAS_SETTING, yaml, |mas_yaml| {
     fold_hash_until_first_err(
       mas_yaml,
       Ok(Vec::<MacAppStoreItem>::new()),

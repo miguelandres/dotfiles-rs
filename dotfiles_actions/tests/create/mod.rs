@@ -213,6 +213,23 @@ fn create_action_parsed_from_full_action() -> Result<(), DotfilesError> {
 }
 
 #[test]
+fn create_action_rejects_unknown_keys() {
+  use strict_yaml_rust::StrictYamlLoader;
+
+  let fs = FakeFileSystem::new();
+  let docs = StrictYamlLoader::load_from_str("dir: some/dir\nforce: true\n").unwrap();
+  let err = dotfiles_actions::create::parse_action(
+    fs,
+    &CreateDefaults::default(),
+    &docs[0],
+    &PathBuf::from("/home/user"),
+  )
+  .unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected error: {err}");
+  assert!(err.message().contains("force"));
+}
+
+#[test]
 fn create_action_generates_script() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
   let action = FakeCreateAction::new(

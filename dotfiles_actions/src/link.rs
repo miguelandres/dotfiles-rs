@@ -416,6 +416,20 @@ fn parse_full_action<F: FileSystem + UnixFileSystem>(
   yaml: &StrictYaml,
   current_dir: &Path,
 ) -> Result<LinkAction<F>, DotfilesError> {
+  yaml_util::validate_yaml_hash_keys(
+    "link",
+    yaml,
+    &[
+      PATH_SETTING,
+      TARGET_SETTING,
+      FORCE_SETTING,
+      RELINK_SETTING,
+      CREATE_PARENT_DIRS_SETTING,
+      IGNORE_MISSING_TARGET_SETTING,
+      RESOLVE_SYMLINK_TARGET_SETTING,
+      SKIP_IN_CI_SETTING,
+    ],
+  )?;
   let path = yaml_util::get_string_from_yaml_hash(PATH_SETTING, yaml)?;
   let target = yaml_util::get_string_from_yaml_hash(TARGET_SETTING, yaml)?;
   let options = LinkDefaults {

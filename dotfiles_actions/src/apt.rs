@@ -197,6 +197,7 @@ pub fn parse_action_list(
   yaml: &StrictYaml,
   _current_dir: &Path,
 ) -> Result<Vec<AptAction>, DotfilesError> {
+  yaml_util::validate_yaml_hash_keys("apt", yaml, &[SKIP_IN_CI_SETTING, PACKAGE_SETTING])?;
   let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
     .unwrap_or(defaults.skip_in_ci);
   let packages = yaml_util::get_optional_string_array_from_yaml_hash(PACKAGE_SETTING, yaml)?;

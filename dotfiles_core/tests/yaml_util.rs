@@ -117,3 +117,19 @@ not_scalar:
   );
   Ok(())
 }
+
+#[test]
+fn validate_yaml_hash_keys_accepts_known_and_rejects_unknown() -> Result<(), DotfilesError> {
+  let docs = StrictYamlLoader::load_from_str("a: 1\nb: 2\n").unwrap();
+  validate_yaml_hash_keys("demo", &docs[0], &["a", "b", "c"])?;
+
+  let err = validate_yaml_hash_keys("demo", &docs[0], &["a"]).unwrap_err();
+  assert!(err.is_inconsistent_config());
+  assert!(err.message().contains("demo"));
+  assert!(err.message().contains('b'));
+
+  let wrong_type =
+    validate_yaml_hash_keys("demo", &StrictYaml::String("x".into()), &["a"]).unwrap_err();
+  assert!(wrong_type.is_wrong_yaml());
+  Ok(())
+}

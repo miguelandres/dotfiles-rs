@@ -156,6 +156,21 @@ fn brew_action_auto_trust_taps_parsed() -> Result<(), DotfilesError> {
 }
 
 #[test]
+fn brew_action_rejects_unknown_keys() {
+  use strict_yaml_rust::StrictYamlLoader;
+
+  let docs = StrictYamlLoader::load_from_str("formulae:\n  - fzf\n").unwrap();
+  let err = dotfiles_actions::brew::parse_action_list(
+    &BrewDefaults::default(),
+    &docs[0],
+    &PathBuf::from("/home/user"),
+  )
+  .unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected error: {err}");
+  assert!(err.message().contains("formulae"));
+}
+
+#[test]
 fn mac_app_store_command_construction() {
   let apps = vec![
     MacAppStoreItem::from((123, "Excel".to_owned())),

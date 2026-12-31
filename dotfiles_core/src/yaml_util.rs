@@ -234,6 +234,29 @@ pub fn read_yaml_file(file: &Path) -> Result<Vec<StrictYaml>, DotfilesError> {
   })
 }
 
+/// Validates that every key in a YAML hash is present in `allowed_keys`.
+///
+/// # Errors
+///
+/// * [`ErrorType::UnexpectedYamlTypeError`] if `yaml` is not a hash or contains non-string keys.
+/// * [`ErrorType::InconsistentConfigurationError`] if any key is not listed in `allowed_keys`.
+pub fn validate_yaml_hash_keys(
+  action_type: &str,
+  yaml: &StrictYaml,
+  allowed_keys: &[&str],
+) -> Result<(), DotfilesError> {
+  process_yaml_hash_until_first_err(yaml, |key, _| {
+    if allowed_keys.contains(&key.as_str()) {
+      Ok(())
+    } else {
+      Err(DotfilesError::from(
+        format!("Action type `{action_type}` could not parse settings, unknown setting: {key}"),
+        ErrorType::InconsistentConfigurationError,
+      ))
+    }
+  })
+}
+
 /// Processes each entry of a string-keyed YAML hash with `process_function` and folds the results
 /// into `init` using `fold_function`, returning the first error encountered.
 ///

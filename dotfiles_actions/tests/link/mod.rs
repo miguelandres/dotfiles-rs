@@ -456,6 +456,28 @@ force: not_a_bool
 }
 
 #[test]
+fn link_action_rejects_unknown_keys() {
+  let fs = FakeFileSystem::new();
+  let docs = StrictYamlLoader::load_from_str(
+    "\
+path: ~/a_link
+target: the_file
+unknown_opt: true
+",
+  )
+  .unwrap();
+  let err = dotfiles_actions::link::parse_action(
+    fs,
+    &LinkDefaults::default(),
+    &docs[0],
+    &PathBuf::from("/home/user"),
+  )
+  .unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected error: {err}");
+  assert!(err.message().contains("unknown_opt"));
+}
+
+#[test]
 fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
   let fs = FakeFileSystem::new();
 

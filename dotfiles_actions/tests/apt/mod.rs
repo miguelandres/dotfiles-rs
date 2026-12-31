@@ -141,6 +141,21 @@ fn apt_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> {
   Ok(())
 }
 
+#[test]
+fn apt_action_rejects_unknown_keys() {
+  use strict_yaml_rust::StrictYamlLoader;
+
+  let docs = StrictYamlLoader::load_from_str("packages:\n  - fzf\n").unwrap();
+  let err = dotfiles_actions::apt::parse_action_list(
+    &AptDefaults::default(),
+    &docs[0],
+    &PathBuf::from("/home/user"),
+  )
+  .unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected error: {err}");
+  assert!(err.message().contains("packages"));
+}
+
 #[cfg(not(target_os = "linux"))]
 #[test]
 fn apt_execute_returns_unsupported_os_error() {

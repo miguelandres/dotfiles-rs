@@ -236,6 +236,11 @@ pub fn parse_action<F: FileSystem>(
       current_dir.to_owned(),
     ));
   }
+  yaml_util::validate_yaml_hash_keys(
+    "create",
+    yaml,
+    &[DIR_SETTING, CREATE_PARENT_DIRS_SETTING, SKIP_IN_CI_SETTING],
+  )?;
   let directory = yaml_util::get_string_from_yaml_hash(DIR_SETTING, yaml)?;
   let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
     .unwrap_or(defaults.skip_in_ci);

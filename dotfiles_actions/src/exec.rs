@@ -190,6 +190,16 @@ pub fn parse_action(
       current_dir,
     ));
   }
+  yaml_util::validate_yaml_hash_keys(
+    "exec",
+    yaml,
+    &[
+      COMMAND_SETTING,
+      DESCRIPTION_SETTING,
+      ECHO_SETTING,
+      SKIP_IN_CI_SETTING,
+    ],
+  )?;
   let cmd = yaml_util::get_string_from_yaml_hash(COMMAND_SETTING, yaml)?;
   let skip_in_ci = yaml_util::get_optional_boolean_from_yaml_hash(SKIP_IN_CI_SETTING, yaml)?
     .unwrap_or(defaults.skip_in_ci);

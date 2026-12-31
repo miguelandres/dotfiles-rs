@@ -139,6 +139,21 @@ fn parse_list_of_execs() -> Result<(), DotfilesError> {
 }
 
 #[test]
+fn exec_action_rejects_unknown_keys() {
+  use strict_yaml_rust::StrictYamlLoader;
+
+  let docs = StrictYamlLoader::load_from_str("cmd: echo hi\nskip_ci: true\n").unwrap();
+  let err = dotfiles_actions::exec::parse_action(
+    &ExecDefaults::default(),
+    &docs[0],
+    Path::new("/home/user"),
+  )
+  .unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected error: {err}");
+  assert!(err.message().contains("skip_ci"));
+}
+
+#[test]
 fn exec_action_generates_script() -> Result<(), DotfilesError> {
   let action = ExecAction::new(
     true,
