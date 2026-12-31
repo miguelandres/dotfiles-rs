@@ -179,6 +179,17 @@ impl Step {
     steps_yaml: &StrictYaml,
     context: &Context,
   ) -> Result<Vec<Step>, DotfilesError> {
+    let mut ancestors = Vec::new();
+    Self::parse_list_with_ancestors(action_type, defaults, steps_yaml, context, &mut ancestors)
+  }
+
+  pub(crate) fn parse_list_with_ancestors(
+    action_type: &str,
+    defaults: &ContextDefaults,
+    steps_yaml: &StrictYaml,
+    context: &Context,
+    ancestors: &mut Vec<PathBuf>,
+  ) -> Result<Vec<Step>, DotfilesError> {
     let file = context.file();
     let current_dir = file.parent().ok_or_else(|| {
       DotfilesError::from(
@@ -230,7 +241,7 @@ impl Step {
           })
           .and_then(|filename| {
             let mut subcontext = context.subcontext(&PathBuf::from(&filename))?;
-            subcontext.parse_file()?;
+            subcontext.parse_file_with_ancestors(ancestors)?;
             Ok(Step::Subconfig(subcontext))
           })
       }),

@@ -206,59 +206,86 @@ impl Context {
   /// Reads and parses the YAML configuration file for this context, populating its defaults and
   /// steps.
   pub fn parse_file(&mut self) -> Result<(), DotfilesError> {
-    debug!("Parsing configuration {}", self.file.display());
-    {
-      let yaml = read_yaml_file(&self.file)?;
-      if let Some(yaml_first) = yaml.first()
-        && let Some(hash) = yaml_first.as_hash()
-      {
-        if let Some(yaml_defaults) = hash.get(&StrictYaml::String("defaults".into())) {
-          self.defaults.apply_yaml(yaml_defaults)?;
-        }
-        if let Some(yaml_steps) = hash.get(&StrictYaml::String("steps".into())) {
-          self.steps = Self::parse_steps(&self.defaults, yaml_steps, self)?;
-          let step_word = if self.steps.len() == 1 {
-            "step"
-          } else {
-            "steps"
-          };
-          debug!(
-            "Parsed {} {step_word} from {}",
-            self.steps.len(),
-            self.file.display()
-          );
-        } else {
-          warn!(
-            "File {} does not contain any steps to parse",
-            self.file.display()
-          );
-        }
+    let mut ancestors = Vec::new();
+    self.parse_file_with_ancestors(&mut ancestors)
+  }
 
-        fold_hash_until_first_err(
-          yaml_first,
-          Ok(()),
-          |key, _| {
-            if key == "defaults" || key == "steps" {
-              Ok(())
-            } else {
-              Err(DotfilesError::from(
-                format!("Found a {key} section which I don't know how to process"),
-                dotfiles_core::error::ErrorType::InconsistentConfigurationError,
-              ))
-            }
-          },
-          |_, _| Ok(()),
-        )
-      } else {
-        Err(DotfilesError::from_wrong_yaml(
-          "StrictYaml file root is expected to be a hash that contains defaults and steps"
-            .to_owned(),
-          StrictYaml::BadValue,
-          StrictYaml::Hash(Default::default()),
-        ))
-      }
+  pub(crate) fn parse_file_with_ancestors(
+    &mut self,
+    ancestors: &mut Vec<PathBuf>,
+  ) -> Result<(), DotfilesError> {
+    debug!("Parsing configuration {}", self.file.display());
+    let canonical_file =
+      std::fs::canonicalize(&self.file).unwrap_or_else(|_| normalize_path(&self.file));
+    if let Some(cycle_start) = ancestors.iter().position(|p| p == &canonical_file) {
+      let chain: Vec<String> = ancestors[cycle_start..]
+        .iter()
+        .chain(std::iter::once(&canonical_file))
+        .map(|p| p.display().to_string())
+        .collect();
+      return Err(DotfilesError::from(
+        format!("Subconfig cycle detected: {}", chain.join(" -> ")),
+        ErrorType::InconsistentConfigurationError,
+      ));
     }
-    .map_err(|mut err| {
+
+    ancestors.push(canonical_file);
+    let result = {
+      let yaml = read_yaml_file(&self.file);
+      yaml.and_then(|yaml| {
+        if let Some(yaml_first) = yaml.first()
+          && let Some(hash) = yaml_first.as_hash()
+        {
+          if let Some(yaml_defaults) = hash.get(&StrictYaml::String("defaults".into())) {
+            self.defaults.apply_yaml(yaml_defaults)?;
+          }
+          if let Some(yaml_steps) = hash.get(&StrictYaml::String("steps".into())) {
+            self.steps = Self::parse_steps(&self.defaults, yaml_steps, self, ancestors)?;
+            let step_word = if self.steps.len() == 1 {
+              "step"
+            } else {
+              "steps"
+            };
+            debug!(
+              "Parsed {} {step_word} from {}",
+              self.steps.len(),
+              self.file.display()
+            );
+          } else {
+            warn!(
+              "File {} does not contain any steps to parse",
+              self.file.display()
+            );
+          }
+
+          fold_hash_until_first_err(
+            yaml_first,
+            Ok(()),
+            |key, _| {
+              if key == "defaults" || key == "steps" {
+                Ok(())
+              } else {
+                Err(DotfilesError::from(
+                  format!("Found a {key} section which I don't know how to process"),
+                  dotfiles_core::error::ErrorType::InconsistentConfigurationError,
+                ))
+              }
+            },
+            |_, _| Ok(()),
+          )
+        } else {
+          Err(DotfilesError::from_wrong_yaml(
+            "StrictYaml file root is expected to be a hash that contains defaults and steps"
+              .to_owned(),
+            StrictYaml::BadValue,
+            StrictYaml::Hash(Default::default()),
+          ))
+        }
+      })
+    };
+    ancestors.pop();
+
+    result.map_err(|mut err| {
       err.add_message_prefix(format!("Parsing {}", self.file.display()));
       err
     })
@@ -280,13 +307,14 @@ impl Context {
     defaults: &ContextDefaults,
     steps_yaml: &StrictYaml,
     context: &Context,
+    ancestors: &mut Vec<PathBuf>,
   ) -> Result<Vec<Step>, DotfilesError> {
     let all_steps: Vec<Step> = map_yaml_array(steps_yaml, |step| {
       fold_hash_until_first_err(
         step,
         Ok(Vec::<Step>::new()),
         |action_type, steps_yaml: &StrictYaml| {
-          Step::parse_list(&action_type, defaults, steps_yaml, context)
+          Step::parse_list_with_ancestors(&action_type, defaults, steps_yaml, context, ancestors)
         },
         |mut existing_steps, mut new_steps| {
           existing_steps.append(&mut new_steps);

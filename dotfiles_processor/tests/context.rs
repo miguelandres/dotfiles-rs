@@ -170,6 +170,83 @@ steps:
   Ok(())
 }
 
+struct TempDir(PathBuf);
+
+impl TempDir {
+  fn new(prefix: &str) -> Self {
+    let nanos = SystemTime::now()
+      .duration_since(UNIX_EPOCH)
+      .unwrap()
+      .as_nanos();
+    let path = std::env::temp_dir().join(format!("{prefix}_{}_{nanos}", std::process::id()));
+    fs::create_dir_all(&path).unwrap();
+    Self(path)
+  }
+
+  fn path(&self) -> &std::path::Path {
+    &self.0
+  }
+}
+
+impl Drop for TempDir {
+  fn drop(&mut self) {
+    let _ = fs::remove_dir_all(&self.0);
+  }
+}
+
+#[test]
+fn subconfig_detects_direct_self_cycle() -> Result<(), DotfilesError> {
+  let tmp = TempDir::new("dotfiles_ctx_direct_cycle");
+  let self_yaml = tmp.path().join("self.yaml");
+  fs::write(&self_yaml, "steps:\n  - subconfig:\n      - self.yaml\n").unwrap();
+
+  let mut ctx = Context::try_from(self_yaml.as_path())?;
+  let err = ctx.parse_file().unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected: {err}");
+  assert!(err.message().contains("Subconfig cycle detected"));
+  Ok(())
+}
+
+#[test]
+fn subconfig_detects_indirect_cycle() -> Result<(), DotfilesError> {
+  let tmp = TempDir::new("dotfiles_ctx_indirect_cycle");
+  fs::create_dir_all(tmp.path().join("sub")).unwrap();
+  let a_yaml = tmp.path().join("a.yaml");
+  let b_yaml = tmp.path().join("sub/b.yaml");
+  fs::write(&a_yaml, "steps:\n  - subconfig:\n      - sub/b.yaml\n").unwrap();
+  fs::write(&b_yaml, "steps:\n  - subconfig:\n      - ../a.yaml\n").unwrap();
+
+  let mut ctx = Context::try_from(a_yaml.as_path())?;
+  let err = ctx.parse_file().unwrap_err();
+  assert!(err.is_inconsistent_config(), "unexpected: {err}");
+  assert!(err.message().contains("Subconfig cycle detected"));
+  Ok(())
+}
+
+#[test]
+fn subconfig_allows_shared_non_cyclic_includes() -> Result<(), DotfilesError> {
+  let tmp = TempDir::new("dotfiles_ctx_shared_include");
+  let shared_yaml = tmp.path().join("shared.yaml");
+  let branch_yaml = tmp.path().join("branch.yaml");
+  let root_yaml = tmp.path().join("root.yaml");
+  fs::write(&shared_yaml, "steps:\n  - create:\n      - shared_dir\n").unwrap();
+  fs::write(
+    &branch_yaml,
+    "steps:\n  - subconfig:\n      - shared.yaml\n",
+  )
+  .unwrap();
+  fs::write(
+    &root_yaml,
+    "steps:\n  - subconfig:\n      - shared.yaml\n      - branch.yaml\n",
+  )
+  .unwrap();
+
+  let mut ctx = Context::try_from(root_yaml.as_path())?;
+  ctx.parse_file()?;
+  assert_eq!(ctx.steps().len(), 2);
+  Ok(())
+}
+
 fn get_test_file(file_name: &str) -> PathBuf {
   let base_dir = env!("CARGO_MANIFEST_DIR");
   let mut file: PathBuf = PathBuf::from_str(base_dir).unwrap();
