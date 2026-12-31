@@ -10,7 +10,7 @@ repos:
         name: Remove unicode non-breaking space character U+00A0 aka M-BM-
         language: system
         entry:
-          perl -pi* -e 's/\xc2\xa0/ /g && ($t = 1) && print STDERR $_; END{{exit
+          perl -pi -e 's/\xc2\xa0/ /g && ($t = 1) && print STDERR $_; END{{exit
           $t}}'
         files: ""
       - id: forbid-en-dashes
@@ -22,7 +22,7 @@ repos:
         name: Remove the EXTREMELY confusing unicode character U+2013
         language: system
         entry:
-          perl -pi* -e 's/\xe2\x80\x93/-/g && ($t = 1) && print STDERR $_; END{{exit
+          perl -pi -e 's/\xe2\x80\x93/-/g && ($t = 1) && print STDERR $_; END{{exit
           $t}}'
         files: ""
 
@@ -64,19 +64,23 @@ repos:
         args:
           - --comment-style
           - //
-  - repo: https://github.com/doublify/pre-commit-rust
-    rev: v1.0
+  - repo: local
     hooks:
-      - id: fmt
-      - id: cargo-check
-        args: ["--target=x86_64-apple-darwin", "--all-targets"]
+      - id: cargo-fmt
+        name: cargo fmt
+        language: system
+        entry: cargo fmt --all -- --check
+        pass_filenames: false
         files: \.(rs|toml)$
       - id: cargo-check
-        args: ["--all-targets"]
+        name: cargo check
+        language: system
+        entry: cargo check --all-targets
+        pass_filenames: false
         files: \.(rs|toml)$
-      - id: clippy
-        args: ["--target=x86_64-apple-darwin", "--all-targets", "--", "-D", "warnings"]
-        files: \.(rs|toml)$
-      - id: clippy
-        args: ["--all-targets", "--", "-D", "warnings"]
+      - id: cargo-clippy
+        name: cargo clippy
+        language: system
+        entry: cargo clippy --all-targets -- -D warnings
+        pass_filenames: false
         files: \.(rs|toml)$
