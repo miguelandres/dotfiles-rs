@@ -56,13 +56,13 @@ jobs:
             aarch64-unknown-linux-gnu \
             armv7-unknown-linux-gnueabihf; do
             echo "::group::Config smoke test ($target)"
-            rm -rf scratch_dir
+            rm -rf tests/scratch_dir
             cargo run --target "$target" -- --log-level-filter debug apply-config tests/defaults_only.yaml
             cargo run --target "$target" -- --log-level-filter debug apply-config tests/basic_run.yaml
             cargo run --target "$target" -- --log-level-filter debug apply-config tests/super_context.yaml
             echo "::endgroup::"
           done
-          rm -rf scratch_dir
+          rm -rf tests/scratch_dir
 
       - name: Install Homebrew & Oh My Zsh smoke test
         run: |
@@ -99,13 +99,13 @@ jobs:
           set -euo pipefail
           for target in aarch64-apple-darwin x86_64-apple-darwin; do
             echo "::group::Config smoke test ($target)"
-            rm -rf scratch_dir
+            rm -rf tests/scratch_dir
             cargo run --target "$target" -- --log-level-filter debug apply-config tests/defaults_only.yaml
             cargo run --target "$target" -- --log-level-filter debug apply-config tests/basic_run.yaml
             cargo run --target "$target" -- --log-level-filter debug apply-config tests/super_context.yaml
             echo "::endgroup::"
           done
-          rm -rf scratch_dir
+          rm -rf tests/scratch_dir
 
       - name: Install Homebrew & Oh My Zsh smoke test
         run: |
