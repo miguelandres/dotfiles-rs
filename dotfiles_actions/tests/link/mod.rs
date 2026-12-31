@@ -657,6 +657,55 @@ fn link_handles_broken_symlinks_idempotently() -> Result<(), DotfilesError> {
     fs.get_symlink_src("/home/user/dangling").unwrap(),
     PathBuf::from("/home/user/other_missing")
   );
+
+  // Force replaces dangling symlink pointing elsewhere
+  let force_dangling = FakeLinkAction::new(
+    fs.clone(),
+    String::from("/home/user/dangling"),
+    String::from("/home/user/forced_missing"),
+    LinkDefaults {
+      force: true,
+      ignore_missing_target: true,
+      ..Default::default()
+    },
+    PathBuf::from("/home/user"),
+  );
+  force_dangling.execute()?;
+  assert_eq!(
+    fs.get_symlink_src("/home/user/dangling").unwrap(),
+    PathBuf::from("/home/user/forced_missing")
+  );
+  Ok(())
+}
+
+#[test]
+fn link_force_replaces_symlink_to_dir_without_deleting_target_dir() -> Result<(), DotfilesError> {
+  let fs = FakeFileSystem::new();
+  setup_fs(&fs)?;
+  fs.create_dir("/home/user/original_dir").unwrap();
+  fs.create_file("/home/user/original_dir/keep.txt", "precious")
+    .unwrap();
+  fs.create_dir("/home/user/new_dir").unwrap();
+  fs.symlink("/home/user/original_dir", "/home/user/dir_link")
+    .unwrap();
+
+  let action = FakeLinkAction::new(
+    fs.clone(),
+    String::from("/home/user/dir_link"),
+    String::from("/home/user/new_dir"),
+    LinkDefaults {
+      force: true,
+      ..Default::default()
+    },
+    PathBuf::from("/home/user"),
+  );
+  action.execute()?;
+  assert_eq!(
+    fs.get_symlink_src("/home/user/dir_link").unwrap(),
+    PathBuf::from("/home/user/new_dir")
+  );
+  assert!(fs.is_dir("/home/user/original_dir"));
+  assert!(fs.is_file("/home/user/original_dir/keep.txt"));
   Ok(())
 }
 
