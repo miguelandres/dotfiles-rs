@@ -242,7 +242,7 @@ fn create_action_generates_script() -> Result<(), DotfilesError> {
     vec![
       [
         "if [ ! -d sub/target ]; then",
-        "  printf '%s\\n' 'Creating directory sub/target'",
+        "  log_step 'Creating directory sub/target'",
         "  mkdir sub/target",
         "fi",
       ]
@@ -262,7 +262,7 @@ fn create_action_generates_script() -> Result<(), DotfilesError> {
     vec![
       "if ! is_running_in_ci; then",
       "  if [ ! -d \"$HOME\"/'my dir/target' ]; then",
-      "    printf '%s\\n' 'Creating directory ~/my dir/target'",
+      "    log_step 'Creating directory ~/my dir/target'",
       "    mkdir -p \"$HOME\"/'my dir/target'",
       "  fi",
       "fi"
@@ -352,7 +352,11 @@ fn create_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     tmp.to_path_buf(),
   );
 
-  let mut lines = vec!["#!/bin/zsh".to_owned(), "set -eu".to_owned()];
+  let mut lines = vec![
+    "#!/bin/zsh".to_owned(),
+    "set -eu".to_owned(),
+    dotfiles_core::shell::log_step_shell_function(),
+  ];
   lines.extend(plain.generate_script()?);
   lines.extend(nested.generate_script()?);
   let script = lines.join("\n");

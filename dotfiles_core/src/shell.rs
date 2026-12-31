@@ -114,6 +114,38 @@ pub fn shell_cd_command(relative_dir: &str) -> String {
   }
 }
 
+/// Returns a shell function `log_file` that prints a yellow banner when entering a configuration
+/// file (using ANSI colors when stdout is a TTY or `FORCE_COLOR` is set, unless `NO_COLOR` is
+/// set).
+pub fn log_file_shell_function() -> String {
+  [
+    "log_file() {",
+    "  if [ -z \"${NO_COLOR:-}\" ] && { [ -t 1 ] || [ -n \"${FORCE_COLOR:-}\" ]; }; then",
+    "    printf '\\033[33m#### Entering file %s\\033[0m\\n' \"$1\"",
+    "  else",
+    "    printf '#### Entering file %s\\n' \"$1\"",
+    "  fi",
+    "}",
+  ]
+  .join("\n")
+}
+
+/// Returns a shell function `log_step` that prints a step notification framed by green `====`
+/// markers (using ANSI colors when stdout is a TTY or `FORCE_COLOR` is set, unless `NO_COLOR` is
+/// set).
+pub fn log_step_shell_function() -> String {
+  [
+    "log_step() {",
+    "  if [ -z \"${NO_COLOR:-}\" ] && { [ -t 1 ] || [ -n \"${FORCE_COLOR:-}\" ]; }; then",
+    "    printf '\\033[32m====\\033[0m %s \\033[32m====\\033[0m\\n' \"$1\"",
+    "  else",
+    "    printf '==== %s ====\\n' \"$1\"",
+    "  fi",
+    "}",
+  ]
+  .join("\n")
+}
+
 /// Returns a shell function `is_running_in_ci` that checks all environment variables in
 /// [`CI_ENV_VARS`].
 pub fn ci_check_shell_function() -> String {

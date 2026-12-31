@@ -47,7 +47,7 @@ fn apt_action_generates_script() -> Result<(), DotfilesError> {
     vec![
       [
         "if [ \"$(dpkg-query -W -f='${Status}' fzf 2>/dev/null || true)\" != 'install ok installed' ]; then",
-        "  printf '%s\\n' 'Installing apt package: fzf'",
+        "  log_step 'Installing apt package: fzf'",
         "  sudo apt install -y fzf",
         "fi",
       ]
@@ -66,7 +66,7 @@ fn apt_action_generates_script() -> Result<(), DotfilesError> {
         "  printf '%s\\n' \"$_installed_packages\" | grep -qxF -- \"$_pkg\" || _missing_packages+=(\"$_pkg\")",
         "done",
         "if [ \"${#_missing_packages[@]}\" -gt 0 ]; then",
-        "  printf 'Installing apt packages: %s\\n' \"${_missing_packages[*]}\"",
+        "  log_step \"Installing apt packages: ${_missing_packages[*]}\"",
         "  sudo apt install -y \"${_missing_packages[@]}\"",
         "fi",
       ]
@@ -87,7 +87,11 @@ fn apt_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
 
   let env = FakeAptEnv::new("dotfiles_apt_idem");
   let action = dotfiles_actions::apt::AptAction::new(false, vec!["fzf".into(), "zsh".into()]);
-  let mut lines = vec!["#!/bin/zsh".to_owned(), "set -eu".to_owned()];
+  let mut lines = vec![
+    "#!/bin/zsh".to_owned(),
+    "set -eu".to_owned(),
+    dotfiles_core::shell::log_step_shell_function(),
+  ];
   lines.extend(action.generate_script()?);
   let script = lines.join("\n");
   let path_env = env.path_env();

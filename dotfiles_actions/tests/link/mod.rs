@@ -494,7 +494,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
       &[
         "if [ ! -L \"$HOME\"/a_link ] || [ \"$(readlink -- \"$HOME\"/a_link)\" != \"$PWD\"/the_file ]; then",
         "  if [ -e \"$HOME\"/a_link ] || [ -L \"$HOME\"/a_link ]; then printf '%s already exists\\n' \"$HOME\"/a_link >&2; exit 1; fi",
-        "  printf '%s\\n' 'Creating symlink ~/a_link -> the_file'",
+        "  log_step 'Creating symlink ~/a_link -> the_file'",
         "  ln -s -- \"$PWD\"/the_file \"$HOME\"/a_link",
         "fi",
       ]
@@ -525,7 +525,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
         "if [ ! -L \"$HOME\"/sub/a_link ] || [ \"$(readlink -- \"$HOME\"/sub/a_link)\" != \"$_target\" ]; then",
         "  mkdir -p -- \"$HOME\"/sub",
         "  rm -rf -- \"$HOME\"/sub/a_link",
-        "  printf '%s\\n' 'Creating symlink ~/sub/a_link -> /tmp/sym'",
+        "  log_step 'Creating symlink ~/sub/a_link -> /tmp/sym'",
         "  ln -s -- \"$_target\" \"$HOME\"/sub/a_link",
         "fi",
       ]
@@ -552,7 +552,7 @@ fn link_action_generates_script_variants() -> Result<(), DotfilesError> {
       [
         "if [ ! -L /tmp/link ] || [ \"$(readlink -- /tmp/link)\" != /tmp/target ]; then",
         "  if [ -L /tmp/link ]; then rm -f -- /tmp/link; elif [ -e /tmp/link ]; then printf '%s already exists\\n' /tmp/link >&2; exit 1; fi",
-        "  printf '%s\\n' 'Creating symlink /tmp/link -> /tmp/target'",
+        "  log_step 'Creating symlink /tmp/link -> /tmp/target'",
         "  ln -s -- /tmp/target /tmp/link",
         "fi",
       ]
@@ -854,6 +854,7 @@ fn link_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   let mut lines = vec![
     "#!/bin/zsh".to_owned(),
     "set -eu".to_owned(),
+    dotfiles_core::shell::log_step_shell_function(),
     resolve_symlink_target_shell_function(),
   ];
   for action in &actions {
@@ -959,7 +960,11 @@ fn link_generated_script_handles_leading_dash_paths_in_zsh() -> Result<(), Dotfi
     ),
   ];
 
-  let mut lines = vec!["#!/bin/zsh".to_owned(), "set -eu".to_owned()];
+  let mut lines = vec![
+    "#!/bin/zsh".to_owned(),
+    "set -eu".to_owned(),
+    dotfiles_core::shell::log_step_shell_function(),
+  ];
   for action in &actions {
     lines.extend(action.generate_script()?);
   }

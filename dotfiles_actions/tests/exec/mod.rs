@@ -164,8 +164,8 @@ fn exec_action_generates_script() -> Result<(), DotfilesError> {
     action.generate_script_with_conditions()?,
     vec![
       "if ! is_running_in_ci; then",
-      "  printf '%s\\n' 'Say hello'",
-      "  printf 'Running command: %s\\n' 'echo hi'",
+      "  log_step 'Say hello'",
+      "  log_step 'Running command: echo hi'",
       "  zsh -c 'echo hi'",
       "fi",
     ]

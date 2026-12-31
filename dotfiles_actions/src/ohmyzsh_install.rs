@@ -124,7 +124,7 @@ impl Action for OhMyZshInstallAction {
     let mut lines = vec![
       "if [ -z \"${ZSH:-}\" ] && [ ! -d \"$HOME/.oh-my-zsh\" ]; then".to_owned(),
       "  if ! command -v zsh >/dev/null 2>&1; then".to_owned(),
-      "    printf '%s\\n' 'Installing zsh'".to_owned(),
+      "    log_step 'Installing zsh'".to_owned(),
       "    case \"$(uname -s)\" in".to_owned(),
       "      Linux) sudo apt install -y zsh ;;".to_owned(),
       "      Darwin) brew install zsh ;;".to_owned(),
@@ -135,11 +135,11 @@ impl Action for OhMyZshInstallAction {
     ];
     if !self.skip_chsh {
       lines.push("  if [ \"${SHELL:-}\" != \"$(command -v zsh)\" ]; then".to_owned());
-      lines.push("    printf '%s\\n' 'Setting zsh as default shell'".to_owned());
+      lines.push("    log_step 'Setting zsh as default shell'".to_owned());
       lines.push("    chsh -s \"$(command -v zsh)\"".to_owned());
       lines.push("  fi".to_owned());
     }
-    lines.push("  printf '%s\\n' 'Installing Oh My Zsh'".to_owned());
+    lines.push("  log_step 'Installing Oh My Zsh'".to_owned());
     lines.push(
       "  sh -c \"$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\""
         .to_owned(),
@@ -247,7 +247,7 @@ mod tests {
     let chsh_script = with_chsh.generate_script().unwrap();
     assert_eq!(chsh_script.len(), 1);
     assert!(chsh_script[0].contains(
-      "if [ \"${SHELL:-}\" != \"$(command -v zsh)\" ]; then\n    printf '%s\\n' 'Setting zsh as default shell'\n    chsh -s \"$(command -v zsh)\"\n  fi"
+      "if [ \"${SHELL:-}\" != \"$(command -v zsh)\" ]; then\n    log_step 'Setting zsh as default shell'\n    chsh -s \"$(command -v zsh)\"\n  fi"
     ));
 
     // Running generated script when ~/.oh-my-zsh already exists is a no-op in zsh

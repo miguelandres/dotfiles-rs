@@ -65,7 +65,7 @@ fn apt_install_script(items: &[String]) -> String {
       format!(
         "if [ \"$(dpkg-query -W -f='${{Status}}' {pkg} 2>/dev/null || true)\" != 'install ok installed' ]; then"
       ),
-      format!("  printf '%s\\n' {log_msg}"),
+      format!("  log_step {log_msg}"),
       format!("  {}", apt_install_command(items).to_shell_command()),
       "fi".to_owned(),
     ]
@@ -82,7 +82,7 @@ fn apt_install_script(items: &[String]) -> String {
     "  printf '%s\\n' \"$_installed_packages\" | grep -qxF -- \"$_pkg\" || _missing_packages+=(\"$_pkg\")".to_owned(),
     "done".to_owned(),
     "if [ \"${#_missing_packages[@]}\" -gt 0 ]; then".to_owned(),
-    "  printf 'Installing apt packages: %s\\n' \"${_missing_packages[*]}\"".to_owned(),
+    "  log_step \"Installing apt packages: ${_missing_packages[*]}\"".to_owned(),
     "  sudo apt install -y \"${_missing_packages[@]}\"".to_owned(),
     "fi".to_owned(),
   ]

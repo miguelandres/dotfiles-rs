@@ -304,13 +304,13 @@ fn installed_mas_app_ids() -> Option<HashSet<i64>> {
 fn push_tap_install_lines(lines: &mut Vec<String>, tap: &str, auto_trust_taps: bool) {
   if auto_trust_taps {
     lines.push(format!(
-      "  printf '%s\\n' {}",
+      "  log_step {}",
       shell_escape(&format!("Trusting Homebrew tap: {tap}"))
     ));
     lines.push(format!("  {}", brew_trust_command(tap).to_shell_command()));
   }
   lines.push(format!(
-    "  printf '%s\\n' {}",
+    "  log_step {}",
     shell_escape(&format!("Tapping Homebrew tap: {tap}"))
   ));
   lines.push(format!("  {}", brew_tap_command(tap).to_shell_command()));
@@ -350,7 +350,7 @@ fn brew_install_items_script(
     let log_msg = shell_escape(&format!("Installing Homebrew {singular}: {}", items[0]));
     return [
       format!("if ! brew list {list_flag} -1 2>/dev/null | grep -qxF -- {short_name}; then"),
-      format!("  printf '%s\\n' {log_msg}"),
+      format!("  log_step {log_msg}"),
       format!("  {install_prefix} {}", shell_escape(&items[0])),
       "fi".to_owned(),
     ]
@@ -369,7 +369,7 @@ fn brew_install_items_script(
     ),
     "done".to_owned(),
     format!("if [ \"${{#{missing_var}[@]}}\" -gt 0 ]; then"),
-    format!("  printf 'Installing Homebrew {plural}: %s\\n' \"${{{missing_var}[*]}}\""),
+    format!("  log_step \"Installing Homebrew {plural}: ${{{missing_var}[*]}}\""),
     format!("  {install_prefix} \"${{{missing_var}[@]}}\""),
     "fi".to_owned(),
   ]
@@ -401,7 +401,7 @@ fn mas_install_script(items: &[MacAppStoreItem]) -> String {
     ));
     return [
       format!("if ! mas list 2>/dev/null | awk '{{print $1}}' | grep -qxF -- {id}; then"),
-      format!("  printf '%s\\n' {log_msg}"),
+      format!("  log_step {log_msg}"),
       format!("  mas install {id}"),
       "fi".to_owned(),
     ]
@@ -420,9 +420,7 @@ fn mas_install_script(items: &[MacAppStoreItem]) -> String {
     ));
   }
   lines.push("if [ \"${#_missing_mas[@]}\" -gt 0 ]; then".to_owned());
-  lines.push(
-    "  printf 'Installing from Mac App Store: %s\\n' \"${_missing_mas_names[*]}\"".to_owned(),
-  );
+  lines.push("  log_step \"Installing from Mac App Store: ${_missing_mas_names[*]}\"".to_owned());
   lines.push("  mas install \"${_missing_mas[@]}\"".to_owned());
   lines.push("fi".to_owned());
   lines.join("\n")

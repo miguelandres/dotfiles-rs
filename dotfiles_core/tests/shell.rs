@@ -25,7 +25,8 @@ use std::process::Command;
 
 use dotfiles_core::path::{normalize_path, relative_path};
 use dotfiles_core::shell::{
-  ci_check_shell_function, resolve_symlink_target_shell_function, shell_cd_command, shell_escape,
+  ci_check_shell_function, log_file_shell_function, log_step_shell_function,
+  resolve_symlink_target_shell_function, shell_cd_command, shell_escape,
   shell_escape_relative_parent_path, shell_escape_relative_path,
   shell_escape_runtime_absolute_path,
 };
@@ -192,7 +193,9 @@ fn resolve_symlink_target_shell_function_fails_on_symlink_loop() {
 #[test]
 fn helper_shell_functions_are_valid_zsh() {
   let script = format!(
-    "#!/bin/zsh\nset -eu\n{}\n{}\n",
+    "#!/bin/zsh\nset -eu\n{}\n{}\n{}\n{}\n",
+    log_file_shell_function(),
+    log_step_shell_function(),
     ci_check_shell_function(),
     resolve_symlink_target_shell_function()
   );
@@ -206,5 +209,54 @@ fn helper_shell_functions_are_valid_zsh() {
     output.status.success(),
     "zsh -n failed: {}",
     String::from_utf8_lossy(&output.stderr)
+  );
+}
+
+#[cfg(unix)]
+#[test]
+fn log_helper_functions_format_plain_and_colored_output() {
+  let script = format!(
+    "#!/bin/zsh\nset -eu\n{}\n{}\nlog_file 'sub/config.yaml'\nlog_step 'Creating directory foo'\n",
+    log_file_shell_function(),
+    log_step_shell_function()
+  );
+
+  let plain = Command::new("zsh")
+    .arg("-c")
+    .arg(&script)
+    .env_remove("FORCE_COLOR")
+    .env_remove("NO_COLOR")
+    .output()
+    .expect("failed to run zsh");
+  assert!(plain.status.success());
+  assert_eq!(
+    String::from_utf8_lossy(&plain.stdout),
+    "#### Entering file sub/config.yaml\n==== Creating directory foo ====\n"
+  );
+
+  let colored = Command::new("zsh")
+    .arg("-c")
+    .arg(&script)
+    .env("FORCE_COLOR", "1")
+    .env_remove("NO_COLOR")
+    .output()
+    .expect("failed to run zsh");
+  assert!(colored.status.success());
+  assert_eq!(
+    String::from_utf8_lossy(&colored.stdout),
+    "\x1b[33m#### Entering file sub/config.yaml\x1b[0m\n\x1b[32m====\x1b[0m Creating directory foo \x1b[32m====\x1b[0m\n"
+  );
+
+  let no_color = Command::new("zsh")
+    .arg("-c")
+    .arg(&script)
+    .env("FORCE_COLOR", "1")
+    .env("NO_COLOR", "1")
+    .output()
+    .expect("failed to run zsh");
+  assert!(no_color.status.success());
+  assert_eq!(
+    String::from_utf8_lossy(&no_color.stdout),
+    "#### Entering file sub/config.yaml\n==== Creating directory foo ====\n"
   );
 }

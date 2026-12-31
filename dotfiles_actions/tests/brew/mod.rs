@@ -213,15 +213,15 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
       [
         "_installed_taps=\"$(brew tap 2>/dev/null || true)\"",
         "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- miguelandres/tap; then",
-        "  printf '%s\\n' 'Trusting Homebrew tap: miguelandres/homebrew-tap'",
+        "  log_step 'Trusting Homebrew tap: miguelandres/homebrew-tap'",
         "  brew trust miguelandres/homebrew-tap",
-        "  printf '%s\\n' 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
+        "  log_step 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
         "  brew tap miguelandres/homebrew-tap",
         "fi",
         "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- spotify/public; then",
-        "  printf '%s\\n' 'Trusting Homebrew tap: spotify/public'",
+        "  log_step 'Trusting Homebrew tap: spotify/public'",
         "  brew trust spotify/public",
-        "  printf '%s\\n' 'Tapping Homebrew tap: spotify/public'",
+        "  log_step 'Tapping Homebrew tap: spotify/public'",
         "  brew tap spotify/public",
         "fi",
       ]
@@ -233,14 +233,14 @@ fn brew_action_generates_script() -> Result<(), DotfilesError> {
         "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || _missing_formulae+=(\"$_formula\")",
         "done",
         "if [ \"${#_missing_formulae[@]}\" -gt 0 ]; then",
-        "  printf 'Installing Homebrew formulae: %s\\n' \"${_missing_formulae[*]}\"",
+        "  log_step \"Installing Homebrew formulae: ${_missing_formulae[*]}\"",
         "  brew install \"${_missing_formulae[@]}\"",
         "fi",
       ]
       .join("\n"),
       [
         "if ! brew list --cask -1 2>/dev/null | grep -qxF -- firefox; then",
-        "  printf '%s\\n' 'Installing Homebrew cask: firefox'",
+        "  log_step 'Installing Homebrew cask: firefox'",
         "  brew install --cask firefox",
         "fi",
       ]
@@ -265,11 +265,11 @@ fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), Dotfile
       &[
         "_installed_taps=\"$(brew tap 2>/dev/null || true)\"",
         "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- miguelandres/tap; then",
-        "  printf '%s\\n' 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
+        "  log_step 'Tapping Homebrew tap: miguelandres/homebrew-tap'",
         "  brew tap miguelandres/homebrew-tap",
         "fi",
         "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- spotify/public; then",
-        "  printf '%s\\n' 'Tapping Homebrew tap: spotify/public'",
+        "  log_step 'Tapping Homebrew tap: spotify/public'",
         "  brew tap spotify/public",
         "fi",
       ]
@@ -281,14 +281,14 @@ fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), Dotfile
         "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || _missing_formulae+=(\"$_formula\")",
         "done",
         "if [ \"${#_missing_formulae[@]}\" -gt 0 ]; then",
-        "  printf 'Installing Homebrew formulae: %s\\n' \"${_missing_formulae[*]}\"",
+        "  log_step \"Installing Homebrew formulae: ${_missing_formulae[*]}\"",
         "  brew install \"${_missing_formulae[@]}\"",
         "fi",
       ]
       .join("\n"),
       &[
         "if ! brew list --cask -1 2>/dev/null | grep -qxF -- firefox; then",
-        "  printf '%s\\n' 'Installing Homebrew cask: firefox'",
+        "  log_step 'Installing Homebrew cask: firefox'",
         "  brew install --cask --force firefox",
         "fi",
       ]
@@ -301,7 +301,7 @@ fn brew_action_with_mas_and_force_casks_generates_script() -> Result<(), Dotfile
         "printf '%s\\n' \"$_installed_mas\" | grep -qxF -- 123 || { _missing_mas+=(123); _missing_mas_names+=('Excel (123)'); }",
         "printf '%s\\n' \"$_installed_mas\" | grep -qxF -- 155 || { _missing_mas+=(155); _missing_mas_names+=('Microsoft Word (155)'); }",
         "if [ \"${#_missing_mas[@]}\" -gt 0 ]; then",
-        "  printf 'Installing from Mac App Store: %s\\n' \"${_missing_mas_names[*]}\"",
+        "  log_step \"Installing from Mac App Store: ${_missing_mas_names[*]}\"",
         "  mas install \"${_missing_mas[@]}\"",
         "fi",
       ]
@@ -333,7 +333,11 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
     ],
   );
 
-  let mut lines = vec!["#!/bin/zsh".to_owned(), "set -eu".to_owned()];
+  let mut lines = vec![
+    "#!/bin/zsh".to_owned(),
+    "set -eu".to_owned(),
+    dotfiles_core::shell::log_step_shell_function(),
+  ];
   lines.extend(action.generate_script()?);
   let script = lines.join("\n");
   let path_env = env.path_env();

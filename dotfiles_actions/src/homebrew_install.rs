@@ -167,7 +167,7 @@ impl Action for HomebrewInstallAction {
       "    ;;",
       "esac",
       "if ! command -v brew >/dev/null 2>&1 && [ ! -x \"$_brew_bin\" ]; then",
-      "  printf '%s\\n' 'Installing Homebrew'",
+      "  log_step 'Installing Homebrew'",
       "  /bin/bash -c \"$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)\"",
       "  if [ -n \"$_brew_shellenv\" ]; then",
       "    grep -qxF -- \"$_brew_shellenv\" \"$HOME/.zprofile\" 2>/dev/null || printf '%s\\n' \"$_brew_shellenv\" >> \"$HOME/.zprofile\"",

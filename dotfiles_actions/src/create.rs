@@ -223,7 +223,7 @@ impl<F: FileSystem> Action for CreateAction<F> {
     Ok(vec![
       [
         format!("if [ ! -d {path} ]; then"),
-        format!("  printf '%s\\n' {log_msg}"),
+        format!("  log_step {log_msg}"),
         format!("  {mkdir_cmd}"),
         "fi".to_owned(),
       ]

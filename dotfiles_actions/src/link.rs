@@ -408,7 +408,7 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
       self.path(),
       self.target()
     ));
-    link_block.push(format!("  printf '%s\\n' {log_msg}"));
+    link_block.push(format!("  log_step {log_msg}"));
     link_block.push(format!("  ln -s -- {target_ref} {path}"));
     link_block.push("fi".to_owned());
     commands.push(link_block.join("\n"));

@@ -156,12 +156,12 @@ impl Action for ExecAction {
   fn generate_script(&self) -> Result<Vec<String>, DotfilesError> {
     let mut commands = Vec::new();
     if let Some(description) = self.description.as_ref() {
-      commands.push(format!("printf '%s\\n' {}", shell_escape(description)));
+      commands.push(format!("log_step {}", shell_escape(description)));
     }
     if self.echo {
       commands.push(format!(
-        "printf 'Running command: %s\\n' {}",
-        shell_escape(&self.command)
+        "log_step {}",
+        shell_escape(&format!("Running command: {}", self.command))
       ));
     }
     commands.push(format!("zsh -c {}", shell_escape(&self.command)));
