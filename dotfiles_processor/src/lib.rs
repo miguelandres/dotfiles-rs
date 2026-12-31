@@ -21,6 +21,7 @@
 
 #![warn(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used))]
 
 //! Configuration loading, CLI flag parsing, and step execution for `dotfiles-rs`.
 //!

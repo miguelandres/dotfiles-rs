@@ -203,7 +203,9 @@ impl Context {
     debug!("Parsing configuration {}", self.file.display());
     {
       let yaml = read_yaml_file(&self.file)?;
-      if let Some(hash) = yaml.first().and_then(|yaml_first| yaml_first.as_hash()) {
+      if let Some(yaml_first) = yaml.first()
+        && let Some(hash) = yaml_first.as_hash()
+      {
         if let Some(yaml_defaults) = hash.get(&StrictYaml::String("defaults".into())) {
           self.defaults.apply_yaml(yaml_defaults)?;
         }
@@ -227,7 +229,7 @@ impl Context {
         }
 
         fold_hash_until_first_err(
-          yaml.first().unwrap(),
+          yaml_first,
           Ok(()),
           |key, _| {
             if key == "defaults" || key == "steps" {

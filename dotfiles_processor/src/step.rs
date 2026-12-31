@@ -99,33 +99,39 @@ pub enum Step {
   Subconfig(Context),
 }
 
+enum StepRef<'a> {
+  Action(&'static str, &'a dyn Action),
+  Subconfig(&'a Context),
+}
+
 impl Step {
-  fn as_action(&self) -> Option<(&'static str, &dyn Action)> {
+  fn as_ref(&self) -> StepRef<'_> {
     match self {
-      Step::Apt(action) => Some(("apt", action)),
-      Step::Brew(action) => Some(("brew", action)),
-      Step::Create(action) => Some(("create", action)),
-      Step::Exec(action) => Some(("exec", action)),
+      Step::Apt(action) => StepRef::Action("apt", action),
+      Step::Brew(action) => StepRef::Action("brew", action),
+      Step::Create(action) => StepRef::Action("create", action),
+      Step::Exec(action) => StepRef::Action("exec", action),
       #[cfg(unix)]
-      Step::Link(action) => Some(("link", action)),
-      Step::Subconfig(_) => None,
+      Step::Link(action) => StepRef::Action("link", action),
+      Step::Subconfig(subcontext) => StepRef::Subconfig(subcontext),
     }
   }
 
   /// Executes this step (or all steps inside a nested subconfig).
   pub fn execute(&self) -> Result<(), DotfilesError> {
-    if let Step::Subconfig(subcontext) = self {
-      return subcontext.run();
+    match self.as_ref() {
+      StepRef::Subconfig(subcontext) => subcontext.run(),
+      StepRef::Action(name, action) => {
+        if action.skip_in_ci() && is_running_in_ci() {
+          info!("Skipping {name} action in CI environment");
+          return Ok(());
+        }
+        action.execute().map_err(|mut err| {
+          err.add_message_prefix(format!("Executing {name} action"));
+          err
+        })
+      }
     }
-    let (name, action) = self.as_action().unwrap();
-    if action.skip_in_ci() && is_running_in_ci() {
-      info!("Skipping {name} action in CI environment");
-      return Ok(());
-    }
-    action.execute().map_err(|mut err| {
-      err.add_message_prefix(format!("Executing {name} action"));
-      err
-    })
   }
 
   pub(crate) fn collect_script(
@@ -133,27 +139,27 @@ impl Step {
     context_dir: &Path,
     builder: &mut ScriptBuilder,
   ) -> Result<(), DotfilesError> {
-    if let Step::Subconfig(subcontext) = self {
-      let label = display_relative_path(context_dir, subcontext.file(), "subconfig");
-      return builder.push_subconfig(label, |b| subcontext.collect_script(b));
+    match self.as_ref() {
+      StepRef::Subconfig(subcontext) => {
+        let label = display_relative_path(context_dir, subcontext.file(), "subconfig");
+        builder.push_subconfig(label, |b| subcontext.collect_script(b))
+      }
+      StepRef::Action(name, action) => {
+        let commands = action
+          .generate_script_with_conditions()
+          .map_err(|mut err| {
+            err.add_message_prefix(format!("Generating script for {name} action"));
+            err
+          })?;
+        builder.push_action(context_dir, commands)
+      }
     }
-
-    let (name, action) = self.as_action().unwrap();
-    let commands = action
-      .generate_script_with_conditions()
-      .map_err(|mut err| {
-        err.add_message_prefix(format!("Generating script for {name} action"));
-        err
-      })?;
-    builder.push_action(context_dir, commands)
   }
 
   pub(crate) fn needs_ci_helper(&self) -> bool {
-    match self {
-      Step::Subconfig(subcontext) => subcontext.needs_ci_helper(),
-      _ => self
-        .as_action()
-        .is_some_and(|(_, action)| action.skip_in_ci()),
+    match self.as_ref() {
+      StepRef::Subconfig(subcontext) => subcontext.needs_ci_helper(),
+      StepRef::Action(_, action) => action.skip_in_ci(),
     }
   }
 

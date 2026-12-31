@@ -21,6 +21,7 @@
 
 #![warn(missing_docs)]
 #![deny(rustdoc::broken_intra_doc_links)]
+#![cfg_attr(not(test), warn(clippy::unwrap_used))]
 
 //! This crate contains all concrete [actions](dotfiles_core::action::Action).
 //! They are contained in each of the modules in this crate:

@@ -253,8 +253,10 @@ impl<F: FileSystem + UnixFileSystem> Action for LinkAction<F> {
         }
       }
 
-      let parent = path.parent().unwrap();
-      if !fs.is_dir(parent) && action.create_parent_dirs() {
+      if let Some(parent) = path.parent()
+        && !fs.is_dir(parent)
+        && action.create_parent_dirs()
+      {
         debug!("Creating parent directories {}", parent.display());
         fs.create_dir_all(parent)?;
       }
