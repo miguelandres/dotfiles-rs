@@ -156,6 +156,20 @@ impl Display for DotfilesError {
   }
 }
 
+impl std::error::Error for DotfilesError {
+  fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+    match &self.error_type {
+      ErrorType::ExecutionError {
+        io_error: Some(err),
+        ..
+      } => Some(err),
+      ErrorType::FileSystemError { fs_error } => Some(fs_error),
+      ErrorType::YamlParseError { scan_error } => Some(scan_error),
+      _ => None,
+    }
+  }
+}
+
 impl DotfilesError {
   /// Adds a prefix to the existing message
   pub fn add_message_prefix(&mut self, prefix: String) {
@@ -229,5 +243,64 @@ impl DotfilesError {
       message: io_error.to_string(),
       error_type: ErrorType::FileSystemError { fs_error: io_error },
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::{DotfilesError, ErrorType, execution_error};
+  use std::error::Error;
+  use std::io;
+  use strict_yaml_rust::StrictYamlLoader;
+
+  #[test]
+  fn source_returns_underlying_io_or_scan_error() {
+    let fs_err = DotfilesError::from_io_error(io::Error::new(io::ErrorKind::NotFound, "missing"));
+    assert_eq!(
+      fs_err
+        .source()
+        .and_then(|e| e.downcast_ref::<io::Error>())
+        .map(io::Error::kind),
+      Some(io::ErrorKind::NotFound)
+    );
+
+    let exec_io_err = DotfilesError::from(
+      "spawn failed".to_owned(),
+      execution_error(
+        Some(io::Error::new(io::ErrorKind::PermissionDenied, "denied")),
+        None,
+      ),
+    );
+    assert_eq!(
+      exec_io_err
+        .source()
+        .and_then(|e| e.downcast_ref::<io::Error>())
+        .map(io::Error::kind),
+      Some(io::ErrorKind::PermissionDenied)
+    );
+
+    let scan_error = StrictYamlLoader::load_from_str("'unclosed").unwrap_err();
+    let yaml_err = DotfilesError::from(
+      "bad yaml".to_owned(),
+      ErrorType::YamlParseError { scan_error },
+    );
+    assert!(
+      yaml_err
+        .source()
+        .and_then(|e| e.downcast_ref::<strict_yaml_rust::ScanError>())
+        .is_some()
+    );
+  }
+
+  #[test]
+  fn source_returns_none_when_no_underlying_error() {
+    let exec_no_io = DotfilesError::from("exit 1".to_owned(), execution_error(None, None));
+    assert!(exec_no_io.source().is_none());
+
+    let core_err = DotfilesError::from("internal".to_owned(), ErrorType::CoreError);
+    assert!(core_err.source().is_none());
+
+    let unsupported_err = DotfilesError::from("wrong os".to_owned(), ErrorType::UnsupportedOsError);
+    assert!(unsupported_err.source().is_none());
   }
 }
