@@ -118,7 +118,7 @@ checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
 
 [[package]]
 name = "dotfiles"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "clap",
  "dotfiles_processor",
@@ -128,7 +128,7 @@ dependencies = [
 
 [[package]]
 name = "dotfiles_actions"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "dotfiles_core",
  "filesystem",
@@ -140,7 +140,7 @@ dependencies = [
 
 [[package]]
 name = "dotfiles_core"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "getset",
  "log",
@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "dotfiles_processor"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "clap",
  "dotfiles_actions",
