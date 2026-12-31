@@ -362,10 +362,11 @@ fn brew_generated_script_is_idempotent_in_zsh() -> Result<(), DotfilesError> {
   use std::process::Command;
   let env = FakeBrewEnv::new("dotfiles_brew_idem");
   let action = BrewAction::new(
-    false,
-    true,
-    false,
-    true,
+    BrewDefaults {
+      force_casks: true,
+      auto_trust_taps: true,
+      ..Default::default()
+    },
     vec!["user/homebrew-tap".into()],
     vec!["fzf".into(), "zsh".into()],
     vec!["firefox".into(), "slack".into()],
@@ -488,10 +489,11 @@ fn brew_execute_is_idempotent_with_fake_binaries() -> Result<(), DotfilesError> 
   let mas_apps = Vec::new();
 
   let action = BrewAction::new(
-    false,
-    true,
-    false,
-    true,
+    BrewDefaults {
+      force_casks: true,
+      auto_trust_taps: true,
+      ..Default::default()
+    },
     vec!["user/homebrew-tap".into()],
     vec!["fzf".into(), "zsh".into()],
     casks,
@@ -545,10 +547,7 @@ fn brew_execute_with_casks_returns_unsupported_os_error() {
   use dotfiles_actions::brew::BrewAction;
 
   let action = BrewAction::new(
-    false,
-    false,
-    false,
-    false,
+    BrewDefaults::default(),
     vec![],
     vec![],
     vec!["firefox".into()],
@@ -564,10 +563,7 @@ fn brew_execute_with_mas_returns_unsupported_os_error() {
   use dotfiles_actions::brew::BrewAction;
 
   let action = BrewAction::new(
-    false,
-    false,
-    false,
-    false,
+    BrewDefaults::default(),
     vec![],
     vec![],
     vec![],
@@ -583,10 +579,7 @@ fn brew_execute_returns_unsupported_os_error() {
   use dotfiles_actions::brew::BrewAction;
 
   let action = BrewAction::new(
-    false,
-    false,
-    false,
-    false,
+    BrewDefaults::default(),
     vec![],
     vec!["fzf".into()],
     vec![],

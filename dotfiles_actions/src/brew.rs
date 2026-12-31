@@ -215,22 +215,18 @@ pub struct BrewAction {
 }
 impl BrewAction {
   /// Constructs a new [BrewAction]
-  #[allow(clippy::too_many_arguments)]
   pub fn new(
-    skip_in_ci: bool,
-    force_casks: bool,
-    adopt_casks: bool,
-    auto_trust_taps: bool,
+    options: BrewDefaults,
     taps: Vec<String>,
     formulae: Vec<String>,
     casks: Vec<String>,
     mas_apps: Vec<MacAppStoreItem>,
   ) -> Self {
     let action = BrewAction {
-      skip_in_ci,
-      force_casks,
-      adopt_casks,
-      auto_trust_taps,
+      skip_in_ci: options.skip_in_ci,
+      force_casks: options.force_casks,
+      adopt_casks: options.adopt_casks,
+      auto_trust_taps: options.auto_trust_taps,
       taps,
       formulae,
       casks,
@@ -306,6 +302,22 @@ fn installed_mas_app_ids() -> Option<HashSet<i64>> {
   Some(ids)
 }
 
+fn push_tap_install_lines(lines: &mut Vec<String>, tap: &str, auto_trust_taps: bool) {
+  if auto_trust_taps {
+    lines.push(format!(
+      "  printf '%s\\n' {}",
+      shell_escape(&format!("Trusting Homebrew tap: {tap}"))
+    ));
+    lines.push(format!("  {}", brew_trust_command(tap).to_shell_command()));
+  }
+  lines.push(format!(
+    "  printf '%s\\n' {}",
+    shell_escape(&format!("Tapping Homebrew tap: {tap}"))
+  ));
+  lines.push(format!("  {}", brew_tap_command(tap).to_shell_command()));
+  lines.push("fi".to_owned());
+}
+
 fn brew_taps_script(taps: &[String], auto_trust_taps: bool) -> String {
   if taps.len() == 1 {
     let tap = &taps[0];
@@ -313,19 +325,7 @@ fn brew_taps_script(taps: &[String], auto_trust_taps: bool) -> String {
     let mut lines = vec![format!(
       "if ! brew tap 2>/dev/null | grep -qxFi -- {normalized}; then"
     )];
-    if auto_trust_taps {
-      lines.push(format!(
-        "  printf '%s\\n' {}",
-        shell_escape(&format!("Trusting Homebrew tap: {tap}"))
-      ));
-      lines.push(format!("  {}", brew_trust_command(tap).to_shell_command()));
-    }
-    lines.push(format!(
-      "  printf '%s\\n' {}",
-      shell_escape(&format!("Tapping Homebrew tap: {tap}"))
-    ));
-    lines.push(format!("  {}", brew_tap_command(tap).to_shell_command()));
-    lines.push("fi".to_owned());
+    push_tap_install_lines(&mut lines, tap, auto_trust_taps);
     return lines.join("\n");
   }
   let mut lines = vec!["_installed_taps=\"$(brew tap 2>/dev/null || true)\"".to_owned()];
@@ -334,91 +334,62 @@ fn brew_taps_script(taps: &[String], auto_trust_taps: bool) -> String {
     lines.push(format!(
       "if ! printf '%s\\n' \"$_installed_taps\" | grep -qxFi -- {normalized}; then"
     ));
-    if auto_trust_taps {
-      lines.push(format!(
-        "  printf '%s\\n' {}",
-        shell_escape(&format!("Trusting Homebrew tap: {tap}"))
-      ));
-      lines.push(format!("  {}", brew_trust_command(tap).to_shell_command()));
-    }
-    lines.push(format!(
-      "  printf '%s\\n' {}",
-      shell_escape(&format!("Tapping Homebrew tap: {tap}"))
-    ));
-    lines.push(format!("  {}", brew_tap_command(tap).to_shell_command()));
-    lines.push("fi".to_owned());
+    push_tap_install_lines(&mut lines, tap, auto_trust_taps);
   }
   lines.join("\n")
 }
 
-fn brew_install_formulae_script(items: &[String]) -> String {
+fn brew_install_items_script(
+  items: &[String],
+  list_flag: &str,
+  singular: &str,
+  plural: &str,
+  install_prefix: &str,
+) -> String {
   if items.len() == 1 {
     let short_name = shell_escape(items[0].rsplit('/').next().unwrap_or(&items[0]));
-    let log_msg = shell_escape(&format!("Installing Homebrew formula: {}", items[0]));
+    let log_msg = shell_escape(&format!("Installing Homebrew {singular}: {}", items[0]));
     return [
-      format!("if ! brew list --formula -1 2>/dev/null | grep -qxF -- {short_name}; then"),
+      format!("if ! brew list {list_flag} -1 2>/dev/null | grep -qxF -- {short_name}; then"),
       format!("  printf '%s\\n' {log_msg}"),
-      format!(
-        "  {}",
-        brew_install_formulae_command(items).to_shell_command()
-      ),
+      format!("  {install_prefix} {}", shell_escape(&items[0])),
       "fi".to_owned(),
     ]
     .join("\n");
   }
   let escaped_items: Vec<String> = items.iter().map(|it| shell_escape(it)).collect();
+  let installed_var = format!("_installed_{plural}");
+  let missing_var = format!("_missing_{plural}");
+  let item_var = format!("_{singular}");
   [
-    "_installed_formulae=\"$(brew list --formula -1 2>/dev/null || true)\"".to_owned(),
-    "_missing_formulae=()".to_owned(),
-    format!("for _formula in {}; do", escaped_items.join(" ")),
-    "  printf '%s\\n' \"$_installed_formulae\" | grep -qxF -- \"${_formula##*/}\" || _missing_formulae+=(\"$_formula\")"
-      .to_owned(),
+    format!("{installed_var}=\"$(brew list {list_flag} -1 2>/dev/null || true)\""),
+    format!("{missing_var}=()"),
+    format!("for {item_var} in {}; do", escaped_items.join(" ")),
+    format!(
+      "  printf '%s\\n' \"${installed_var}\" | grep -qxF -- \"${{{item_var}##*/}}\" || {missing_var}+=(\"${item_var}\")"
+    ),
     "done".to_owned(),
-    "if [ \"${#_missing_formulae[@]}\" -gt 0 ]; then".to_owned(),
-    "  printf 'Installing Homebrew formulae: %s\\n' \"${_missing_formulae[*]}\"".to_owned(),
-    "  brew install \"${_missing_formulae[@]}\"".to_owned(),
+    format!("if [ \"${{#{missing_var}[@]}}\" -gt 0 ]; then"),
+    format!("  printf 'Installing Homebrew {plural}: %s\\n' \"${{{missing_var}[*]}}\""),
+    format!("  {install_prefix} \"${{{missing_var}[@]}}\""),
     "fi".to_owned(),
   ]
   .join("\n")
 }
 
+fn brew_install_formulae_script(items: &[String]) -> String {
+  brew_install_items_script(items, "--formula", "formula", "formulae", "brew install")
+}
+
 fn brew_install_casks_script(items: &[String], force: bool, adopt: bool) -> String {
-  if items.len() == 1 {
-    let short_name = shell_escape(items[0].rsplit('/').next().unwrap_or(&items[0]));
-    let log_msg = shell_escape(&format!("Installing Homebrew cask: {}", items[0]));
-    return [
-      format!("if ! brew list --cask -1 2>/dev/null | grep -qxF -- {short_name}; then"),
-      format!("  printf '%s\\n' {log_msg}"),
-      format!(
-        "  {}",
-        brew_install_casks_command(items, force, adopt).to_shell_command()
-      ),
-      "fi".to_owned(),
-    ]
-    .join("\n");
-  }
-  let escaped_items: Vec<String> = items.iter().map(|it| shell_escape(it)).collect();
-  let mut install_cmd = String::from("brew install --cask");
+  let mut install_prefix = String::from("brew install --cask");
   if force {
-    install_cmd.push_str(" --force");
+    install_prefix.push_str(" --force");
   }
   if adopt {
-    install_cmd.push_str(" --adopt");
+    install_prefix.push_str(" --adopt");
   }
-  install_cmd.push_str(" \"${_missing_casks[@]}\"");
-  [
-    "_installed_casks=\"$(brew list --cask -1 2>/dev/null || true)\"".to_owned(),
-    "_missing_casks=()".to_owned(),
-    format!("for _cask in {}; do", escaped_items.join(" ")),
-    "  printf '%s\\n' \"$_installed_casks\" | grep -qxF -- \"${_cask##*/}\" || _missing_casks+=(\"$_cask\")"
-      .to_owned(),
-    "done".to_owned(),
-    "if [ \"${#_missing_casks[@]}\" -gt 0 ]; then".to_owned(),
-    "  printf 'Installing Homebrew casks: %s\\n' \"${_missing_casks[*]}\"".to_owned(),
-    format!("  {install_cmd}"),
-    "fi".to_owned(),
-  ]
-  .join("\n")
+  brew_install_items_script(items, "--cask", "cask", "casks", &install_prefix)
 }
 
 fn mas_install_script(items: &[MacAppStoreItem]) -> String {
@@ -633,13 +604,6 @@ pub fn parse_action_list(
   validate_cask_options(options.force_casks, options.adopt_casks)?;
 
   Ok(vec![BrewAction::new(
-    options.skip_in_ci,
-    options.force_casks,
-    options.adopt_casks,
-    options.auto_trust_taps,
-    taps,
-    formulae,
-    casks,
-    mas_apps,
+    options, taps, formulae, casks, mas_apps,
   )])
 }
