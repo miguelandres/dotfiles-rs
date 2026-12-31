@@ -1,4 +1,3 @@
-#![cfg(test)]
 // Copyright (c) 2021-2026 Miguel Barreto and others
 //
 // Permission is hereby granted, free of charge, to any person obtaining
