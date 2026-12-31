@@ -27,17 +27,15 @@ use dotfiles_core::error::DotfilesError;
 use dotfiles_core::exec_wrapper::execute_commands;
 #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
 use dotfiles_core::path::process_home_dir_in_path;
+use dotfiles_core::path::{find_executable_in_path, is_executable_file};
 #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
 use log::debug;
 use log::info;
-use std::fs;
 #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
-use std::fs::OpenOptions;
+use std::fs::{self, OpenOptions};
 #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
 use std::io::{self, Write};
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use subprocess::Exec;
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -51,10 +49,6 @@ const DEFAULT_BREW_BIN: &str = "/home/linuxbrew/.linuxbrew/bin/brew";
 const BREW_SHELLENV_LINE: &str = "eval \"$(/opt/homebrew/bin/brew shellenv)\"";
 #[cfg(target_os = "linux")]
 const BREW_SHELLENV_LINE: &str = "eval \"$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)\"";
-
-fn is_executable(path: &Path) -> bool {
-  fs::metadata(path).is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
-}
 
 #[cfg(any(target_os = "linux", all(target_os = "macos", target_arch = "aarch64")))]
 fn ensure_line_in_file(path: &Path, line: &str) -> Result<(), DotfilesError> {
@@ -104,13 +98,7 @@ impl HomebrewInstallAction {
   }
   /// Returns true if `brew` is available on `PATH` or installed at the platform's default prefix.
   pub fn check_brew_is_installed(&self) -> bool {
-    Command::new("which")
-      .arg("brew")
-      .stdout(Stdio::null())
-      .stderr(Stdio::null())
-      .status()
-      .is_ok_and(|status| status.success())
-      || is_executable(Path::new(DEFAULT_BREW_BIN))
+    find_executable_in_path("brew").is_some() || is_executable_file(Path::new(DEFAULT_BREW_BIN))
   }
 }
 

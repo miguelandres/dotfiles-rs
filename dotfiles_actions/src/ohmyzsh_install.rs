@@ -24,11 +24,10 @@
 use dotfiles_core::action::Action;
 use dotfiles_core::error::DotfilesError;
 use dotfiles_core::exec_wrapper::execute_commands;
-use dotfiles_core::path::process_home_dir_in_path;
+use dotfiles_core::path::{find_executable_in_path, process_home_dir_in_path};
 use getset::CopyGetters;
 use log::{debug, info};
 use std::path::Path;
-use std::process::{Command, Stdio};
 use subprocess::Exec;
 
 /// [OhMyZshInstallAction] sets up ohmyzsh.
@@ -44,28 +43,16 @@ impl OhMyZshInstallAction {
   pub fn new(skip_chsh: bool) -> Self {
     OhMyZshInstallAction { skip_chsh }
   }
-  /// Returns true if it can find a zsh command
+  /// Returns true if it can find a zsh executable on `PATH`.
   pub fn check_zsh_is_installed(&self) -> bool {
-    Command::new("which")
-      .arg("zsh")
-      .stdout(Stdio::null())
-      .stderr(Stdio::null())
-      .status()
-      .is_ok_and(|s| s.success())
+    find_executable_in_path("zsh").is_some()
   }
   /// Returns true if `$SHELL` already points to the resolved `zsh` executable.
   fn is_zsh_default_shell(&self) -> bool {
     let Ok(current_shell) = std::env::var("SHELL") else {
       return false;
     };
-    let Ok(output) = Command::new("which").arg("zsh").output() else {
-      return false;
-    };
-    if !output.status.success() {
-      return false;
-    }
-    let zsh_path = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-    !zsh_path.is_empty() && current_shell == zsh_path
+    find_executable_in_path("zsh").is_some_and(|zsh_path| Path::new(&current_shell) == zsh_path)
   }
   /// Returns true if the `$ZSH` environment var is non-empty or `~/.oh-my-zsh` exists
   pub fn check_oh_my_zsh_is_installed(&self) -> bool {

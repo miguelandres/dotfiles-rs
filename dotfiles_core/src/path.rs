@@ -24,6 +24,8 @@
 
 #[cfg(unix)]
 use home::home_dir;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Component, Path, PathBuf};
 
 use crate::error::{DotfilesError, ErrorType};
@@ -142,4 +144,21 @@ pub fn relative_path(from: &Path, to: &Path) -> Option<PathBuf> {
   } else {
     Some(result)
   }
+}
+
+/// Returns `true` if `path` exists as a regular file (following symlinks) with at least one
+/// executable permission bit set.
+#[cfg(unix)]
+pub fn is_executable_file(path: &Path) -> bool {
+  std::fs::metadata(path)
+    .is_ok_and(|meta| meta.is_file() && (meta.permissions().mode() & 0o111 != 0))
+}
+
+/// Searches `PATH` for an executable named `program`, returning the first matching path.
+#[cfg(unix)]
+pub fn find_executable_in_path(program: &str) -> Option<PathBuf> {
+  let path_var = std::env::var_os("PATH")?;
+  std::env::split_paths(&path_var)
+    .map(|dir| dir.join(program))
+    .find(|candidate| is_executable_file(candidate))
 }
